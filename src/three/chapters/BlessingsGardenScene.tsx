@@ -103,7 +103,8 @@ export function BlessingsGardenScene() {
       lastBurstRef.current = burstCounter;
       spawnPetals(0, -104.8, 10);
     }
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [burstCounter]);
 
   useFrame((state, delta) => {
     const mesh = petalsMeshRef.current;

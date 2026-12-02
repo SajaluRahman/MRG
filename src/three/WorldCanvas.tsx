@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { CHAPTERS, type MoodName } from "@/config/chapters";
 import { scrollRuntime } from "@/lib/scrollStore";
@@ -11,6 +10,8 @@ import { ambientAudio } from "@/lib/audio";
 import {
   getStonePaverBumpTexture,
   getStonePaverTexture,
+  getWarmStudioEnvTexture,
+  prewarmSharedTexturesStepwise,
 } from "@/three/materials/textures";
 import { SkyLanternsScene } from "@/three/chapters/SkyLanternsScene";
 import { MosqueArrivalScene } from "@/three/chapters/MosqueArrivalScene";
@@ -114,6 +115,7 @@ declare global {
 
 interface WorldSceneRigProps {
   dpr: number;
+  isMobile: boolean;
   setDpr: (next: number) => void;
 }
 
@@ -122,9 +124,12 @@ interface WorldSceneRigProps {
  * (extending from Z = +66 behind camera in Ch 1 down to Z = -146 in Ch 13)
  * so there is never a floor gap or coplanar Y = 0 z-fighting seam.
  */
-function ContinuousEstateGround() {
+function ContinuousEstateGround({ isMobile }: { isMobile: boolean }) {
   const stoneTex = useMemo(() => getStonePaverTexture([12, 60]), []);
-  const stoneBump = useMemo(() => getStonePaverBumpTexture([12, 60]), []);
+  const stoneBump = useMemo(
+    () => (isMobile ? undefined : getStonePaverBumpTexture([12, 60])),
+    [isMobile]
+  );
 
   return (
     <mesh position={[0, 0, -40]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -132,7 +137,7 @@ function ContinuousEstateGround() {
       <meshStandardMaterial
         map={stoneTex}
         bumpMap={stoneBump}
-        bumpScale={0.018}
+        bumpScale={isMobile ? 0 : 0.018}
         roughness={0.86}
         metalness={0.04}
       />
@@ -140,7 +145,7 @@ function ContinuousEstateGround() {
   );
 }
 
-function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
+function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
   const { camera, scene, gl } = useThree();
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
@@ -151,15 +156,19 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
   const [mosqueWarm, setMosqueWarm] = useState(false);
   const [activeBucket, setActiveBucket] = useState(0);
 
-  // Defer Mosque scene mount by one frame so Chapter 1 sky, lanterns & title paint cleanly first
+  // Assign lightweight 64x32 warm studio environment map & warm Mosque + textures smoothly
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setMosqueWarm(true));
-    const timer = setTimeout(() => setMosqueWarm(true), 220);
+    scene.environment = getWarmStudioEnvTexture();
+    const stopPrewarm = prewarmSharedTexturesStepwise();
+    const timer = setTimeout(() => setMosqueWarm(true), 80);
     return () => {
-      cancelAnimationFrame(raf);
       clearTimeout(timer);
+      stopPrewarm();
     };
-  }, []);
+  }, [scene]);
+
+  const mountedKeyRef = useRef("");
+  const mountedListRef = useRef<string[]>(["ch1-sky"]);
 
   // Adaptive DPR tracking: adjusts ONLY after sustained performance changes
   const perfRef = useRef({
@@ -254,7 +263,8 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
       THREE.MathUtils.lerp(taz, tbz, eased)
     );
 
-    const damping = reducedMotion ? 0.25 : 0.14;
+    // Frame-rate-independent damping ensures consistent smooth camera motion across 30/60/120Hz displays
+    const damping = 1 - Math.exp(-(reducedMotion ? 16 : 9.5) * delta);
     camera.position.lerp(tmpPos, damping);
     currentLookRef.current.lerp(tmpTarget, damping);
     camera.lookAt(currentLookRef.current);
@@ -264,7 +274,8 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
       const fovB = isPortrait ? chB.portraitFov : chB.landscapeFov;
       const targetFov = THREE.MathUtils.lerp(fovA, fovB, eased);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.15);
+        const fovDamping = 1 - Math.exp(-10.5 * delta);
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, fovDamping);
         camera.updateProjectionMatrix();
       }
     }
@@ -334,22 +345,25 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
     const perf = perfRef.current;
     perf.accumTime += rawDelta;
     perf.frames += 1;
-    if (perf.accumTime >= 0.6) {
+    if (perf.accumTime >= 0.7) {
       const avgFps = perf.frames / perf.accumTime;
+      const minDpr = isMobile ? 0.9 : 1.0;
+      const maxDpr = isMobile
+        ? Math.min(window.devicePixelRatio || 1, 1.25)
+        : Math.min(window.devicePixelRatio || 1, 1.6);
       if (avgFps < 40) {
         perf.lowFpsStreakSec += perf.accumTime;
         perf.highFpsStreakSec = 0;
-        if (perf.lowFpsStreakSec >= 1.8 && dpr > 1.0) {
+        if (perf.lowFpsStreakSec >= 1.4 && dpr > minDpr) {
           perf.lowFpsStreakSec = 0;
-          setDpr(Math.max(1.0, Number((dpr - 0.25).toFixed(2))));
+          setDpr(Math.max(minDpr, Number((dpr - 0.15).toFixed(2))));
         }
       } else if (avgFps >= 55) {
         perf.highFpsStreakSec += perf.accumTime;
         perf.lowFpsStreakSec = 0;
-        const maxDpr = Math.min(window.devicePixelRatio || 1, 1.75);
         if (perf.highFpsStreakSec >= 3.0 && dpr < maxDpr) {
           perf.highFpsStreakSec = 0;
-          setDpr(Math.min(maxDpr, Number((dpr + 0.25).toFixed(2))));
+          setDpr(Math.min(maxDpr, Number((dpr + 0.15).toFixed(2))));
         }
       } else {
         perf.lowFpsStreakSec = 0;
@@ -359,15 +373,30 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
       perf.frames = 0;
     }
 
-    // 4. Diagnostics snapshot for integration QA
+    // 4. Diagnostics snapshot for integration QA (avoid allocating per-frame arrays)
     if (typeof window !== "undefined") {
-      window.__WEDDING_DIAGNOSTICS__ = {
-        mountedChapters: computeMountedList(bucket, mosqueWarm),
-        dpr,
-        continuousChapter: Number(c.toFixed(3)),
-        geometries: gl.info.memory.geometries,
-        textures: gl.info.memory.textures,
-      };
+      const key = `${bucket}|${mosqueWarm}`;
+      if (key !== mountedKeyRef.current) {
+        mountedKeyRef.current = key;
+        mountedListRef.current = computeMountedList(bucket, mosqueWarm);
+      }
+      const diag = window.__WEDDING_DIAGNOSTICS__;
+      const cont = Number(c.toFixed(3));
+      if (diag) {
+        diag.mountedChapters = mountedListRef.current;
+        diag.dpr = dpr;
+        diag.continuousChapter = cont;
+        diag.geometries = gl.info.memory.geometries;
+        diag.textures = gl.info.memory.textures;
+      } else {
+        window.__WEDDING_DIAGNOSTICS__ = {
+          mountedChapters: mountedListRef.current,
+          dpr,
+          continuousChapter: cont,
+          geometries: gl.info.memory.geometries,
+          textures: gl.info.memory.textures,
+        };
+      }
     }
   });
 
@@ -400,7 +429,7 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
         intensity={1.75}
         color="#ffdcb0"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={isMobile ? [512, 512] : [1024, 1024]}
         shadow-bias={-0.0006}
         shadow-camera-near={1}
         shadow-camera-far={75}
@@ -410,36 +439,7 @@ function WorldSceneRig({ dpr, setDpr }: WorldSceneRigProps) {
         shadow-camera-bottom={-18}
       />
 
-      {/* Lightweight offline procedural studio IBL warmed alongside mosque so Ch 1 paints instantaneously */}
-      {mosqueWarm && (
-        <Environment resolution={64} frames={1}>
-          <group rotation={[-Math.PI / 3, 0, 1]}>
-            <Lightformer
-              form="circle"
-              intensity={2.4}
-              color="#fff1d8"
-              scale={10}
-              position={[0, 6, -5]}
-            />
-            <Lightformer
-              form="rect"
-              intensity={1.4}
-              color="#ddd8d3"
-              scale={[14, 6, 1]}
-              position={[-6, 3, 4]}
-            />
-            <Lightformer
-              form="rect"
-              intensity={1.1}
-              color="#8d8f7e"
-              scale={[16, 8, 1]}
-              position={[6, 2, 4]}
-            />
-          </group>
-        </Environment>
-      )}
-
-      <ContinuousEstateGround />
+      <ContinuousEstateGround isMobile={isMobile} />
 
       {showSky && <SkyLanternsScene />}
       {showMosque && <MosqueArrivalScene />}
@@ -481,10 +481,17 @@ interface WorldCanvasProps {
  * Single persistent Three.js canvas shared across the entire 13-chapter scroll journey.
  */
 export function WorldCanvas({ eventSourceRef }: WorldCanvasProps) {
-  const [dpr, setDpr] = useState(1.5);
+  const [dpr, setDpr] = useState(1.0);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    setDpr(Math.min(window.devicePixelRatio || 1, 1.75));
+    const mobile =
+      window.innerWidth < 768 ||
+      (typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches);
+    setIsMobile(mobile);
+    const maxCap = mobile ? 1.15 : 1.5;
+    setDpr(Math.min(window.devicePixelRatio || 1, maxCap));
   }, []);
 
   useEffect(() => {
@@ -506,7 +513,7 @@ export function WorldCanvas({ eventSourceRef }: WorldCanvasProps) {
       aria-hidden="true"
     >
       <Canvas
-        shadows
+        shadows={isMobile ? "basic" : "soft"}
         dpr={dpr}
         camera={{ position: [0, 24.5, 58], fov: 46, near: 0.1, far: 220 }}
         gl={{
@@ -518,7 +525,7 @@ export function WorldCanvas({ eventSourceRef }: WorldCanvasProps) {
         eventSource={eventSourceRef}
         eventPrefix="client"
       >
-        <WorldSceneRig dpr={dpr} setDpr={setDpr} />
+        <WorldSceneRig dpr={dpr} isMobile={isMobile} setDpr={setDpr} />
       </Canvas>
     </div>
   );

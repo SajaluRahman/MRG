@@ -42,8 +42,10 @@ export const scrollRuntime: ScrollRuntime = {
 };
 
 let measuredSections: MeasuredSection[] = [];
+const measuredByIndex = new Map<number, MeasuredSection>();
 const chapterElements = new Map<number, HTMLElement>();
 const listeners = new Set<() => void>();
+const progressListeners = new Set<() => void>();
 
 interface DiscreteSnapshot {
   activeChapterIndex: number;
@@ -72,6 +74,11 @@ function notifyDiscrete(): void {
 export function subscribeScrollDiscrete(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+export function subscribeScrollProgress(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => progressListeners.delete(listener);
 }
 
 export function getScrollDiscreteSnapshot(): DiscreteSnapshot {
@@ -116,6 +123,10 @@ export function measureSections(): MeasuredSection[] {
   }
 
   measuredSections = list;
+  measuredByIndex.clear();
+  for (let i = 0; i < list.length; i++) {
+    measuredByIndex.set(list[i].index, list[i]);
+  }
   updateScrollFromDom();
   return list;
 }
@@ -192,6 +203,7 @@ export function updateScrollFromDom(): void {
 
   void totalSpan;
   notifyDiscrete();
+  progressListeners.forEach((fn) => fn());
 }
 
 export function scrollToChapter(index: number, reducedMotion: boolean): void {
@@ -218,9 +230,9 @@ export function scrollToChapter(index: number, reducedMotion: boolean): void {
 }
 
 export function getPerChapterProgress(chapterIndex: number): number {
-  const sec = measuredSections.find((s) => s.index === chapterIndex);
+  const sec = measuredByIndex.get(chapterIndex);
   if (!sec || typeof window === "undefined") return 0;
-  const vh = Math.max(1, window.innerHeight);
+  const vh = Math.max(1, scrollRuntime.viewportHeight);
   const sy = scrollRuntime.scrollY;
   const start = Math.max(0, sec.top - vh * 0.35);
   const end = sec.top + Math.max(vh * 0.4, sec.height - vh * 0.35);

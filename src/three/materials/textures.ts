@@ -23,7 +23,7 @@ function makeCachedTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.userData = { shared: true };
   if (repeat) {
     tex.wrapS = THREE.RepeatWrapping;
@@ -46,8 +46,8 @@ function detRand(seed: number): number {
 export function getStonePaverTexture(repeat: [number, number] = [10, 26]): THREE.CanvasTexture {
   return makeCachedTexture(
     `stone-paver-${repeat[0]}x${repeat[1]}`,
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       ctx.fillStyle = "#8a887e";
       ctx.fillRect(0, 0, w, h);
@@ -66,15 +66,14 @@ export function getStonePaverTexture(repeat: [number, number] = [10, 26]): THREE
           const y = r * ch;
           const delta = Math.round((detRand(idx) - 0.5) * 18);
           ctx.fillStyle = `rgb(${214 + delta}, ${209 + delta}, ${201 + delta})`;
-          ctx.fillRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+          ctx.fillRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
 
-          // Mineral speckles
-          for (let s = 0; s < 14; s++) {
-            const sx = x + 4 + detRand(idx * 31 + s) * (cw - 8);
-            const sy = y + 4 + detRand(idx * 57 + s) * (ch - 8);
+          for (let s = 0; s < 3; s++) {
+            const sx = x + 3 + detRand(idx * 31 + s) * (cw - 6);
+            const sy = y + 3 + detRand(idx * 57 + s) * (ch - 6);
             ctx.fillStyle =
               s % 2 === 0 ? "rgba(120, 118, 108, 0.14)" : "rgba(255, 252, 246, 0.16)";
-            ctx.fillRect(sx, sy, 2, 2);
+            ctx.fillRect(sx, sy, 1.5, 1.5);
           }
         }
       }
@@ -91,8 +90,8 @@ export function getStonePaverBumpTexture(
 ): THREE.CanvasTexture {
   return makeCachedTexture(
     `stone-paver-bump-${repeat[0]}x${repeat[1]}`,
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       ctx.fillStyle = "#303030";
       ctx.fillRect(0, 0, w, h);
@@ -107,7 +106,7 @@ export function getStonePaverBumpTexture(
           const offset = (r % 2) * (cw * 0.5);
           const val = 195 + Math.round((detRand(idx) - 0.5) * 28);
           ctx.fillStyle = `rgb(${val},${val},${val})`;
-          ctx.fillRect(c * cw + offset + 3, r * ch + 3, cw - 6, ch - 6);
+          ctx.fillRect(c * cw + offset + 2, r * ch + 2, cw - 4, ch - 4);
         }
       }
     },
@@ -122,21 +121,20 @@ export function getStonePaverBumpTexture(
 export function getPlasterTexture(): THREE.CanvasTexture {
   return makeCachedTexture(
     "lime-plaster",
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       ctx.fillStyle = "#ddd8d3";
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 90; i++) {
         const x = detRand(i * 3) * w;
         const y = detRand(i * 7) * h;
-        const r = 12 + detRand(i * 11) * 34;
-        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-        const shade = i % 2 === 0 ? "rgba(141, 143, 126, 0.08)" : "rgba(255, 253, 249, 0.12)";
-        grad.addColorStop(0, shade);
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        const r = 8 + detRand(i * 11) * 20;
+        ctx.fillStyle =
+          i % 2 === 0 ? "rgba(141, 143, 126, 0.08)" : "rgba(255, 253, 249, 0.11)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
       }
     },
     [2, 2]
@@ -149,13 +147,13 @@ export function getPlasterTexture(): THREE.CanvasTexture {
 export function getRoofTileTexture(): THREE.CanvasTexture {
   return makeCachedTexture(
     "roof-tiles",
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       ctx.fillStyle = "#5c2a1c";
       ctx.fillRect(0, 0, w, h);
-      const cols = 12;
-      const rows = 10;
+      const cols = 8;
+      const rows = 8;
       const cw = w / cols;
       const ch = h / rows;
       for (let r = 0; r < rows; r++) {
@@ -163,12 +161,10 @@ export function getRoofTileTexture(): THREE.CanvasTexture {
           const x = c * cw;
           const y = r * ch;
           const v = Math.round((detRand(r * 31 + c) - 0.5) * 20);
-          const grad = ctx.createLinearGradient(x, y, x + cw, y);
-          grad.addColorStop(0, `rgb(${78 + v}, ${34 + v}, ${24 + v})`);
-          grad.addColorStop(0.5, `rgb(${118 + v}, ${54 + v}, ${36 + v})`);
-          grad.addColorStop(1, `rgb(${68 + v}, ${28 + v}, ${20 + v})`);
-          ctx.fillStyle = grad;
-          ctx.fillRect(x + 1, y + 2, cw - 2, ch - 3);
+          ctx.fillStyle = `rgb(${94 + v}, ${42 + v}, ${29 + v})`;
+          ctx.fillRect(x + 1, y + 1.5, cw - 2, ch - 2.5);
+          ctx.fillStyle = `rgb(${120 + v}, ${56 + v}, ${38 + v})`;
+          ctx.fillRect(x + cw * 0.25, y + 1.5, cw * 0.5, ch - 2.5);
         }
       }
     },
@@ -231,48 +227,45 @@ export function getJaliAlphaTexture(): THREE.CanvasTexture {
 export function getCarpetTexture(): THREE.CanvasTexture {
   return makeCachedTexture(
     "carpet",
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       ctx.fillStyle = "#4d5243";
       ctx.fillRect(0, 0, w, h);
 
-      // Fine woven textile micro-grain
       for (let y = 0; y < h; y += 3) {
         ctx.fillStyle = y % 6 === 0 ? "rgba(221,216,211,0.035)" : "rgba(0,0,0,0.05)";
         ctx.fillRect(0, y, w, 1.5);
       }
 
-      // Antique brass & warm stone runner borders
       ctx.strokeStyle = "#c9a55b";
-      ctx.lineWidth = 10;
-      ctx.strokeRect(18, 18, w - 36, h - 36);
+      ctx.lineWidth = 5;
+      ctx.strokeRect(9, 9, w - 18, h - 18);
 
       ctx.strokeStyle = "#ddd8d3";
-      ctx.lineWidth = 3.5;
-      ctx.strokeRect(34, 34, w - 68, h - 68);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(17, 17, w - 34, h - 34);
 
-      // Central geometric star medallions
       const rows = 4;
-      const cell = (h - 96) / rows;
+      const cell = (h - 48) / rows;
       for (let i = 0; i < rows; i++) {
         const cx = w / 2;
-        const cy = 48 + cell * (i + 0.5);
+        const cy = 24 + cell * (i + 0.5);
         ctx.save();
         ctx.translate(cx, cy);
 
         ctx.strokeStyle = "rgba(221, 216, 211, 0.7)";
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 1.6;
         for (let r = 0; r < 2; r++) {
           ctx.save();
           ctx.rotate((r * Math.PI) / 4);
-          ctx.strokeRect(-32, -32, 64, 64);
+          ctx.strokeRect(-16, -16, 32, 32);
           ctx.restore();
         }
 
         ctx.fillStyle = "rgba(141, 143, 126, 0.36)";
         ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -287,8 +280,8 @@ export function getCarpetTexture(): THREE.CanvasTexture {
 export function getTeakTexture(): THREE.CanvasTexture {
   return makeCachedTexture(
     "teak",
-    512,
-    512,
+    256,
+    256,
     (ctx, w, h) => {
       const baseGrad = ctx.createLinearGradient(0, 0, w, 0);
       baseGrad.addColorStop(0, "#754829");
@@ -297,18 +290,18 @@ export function getTeakTexture(): THREE.CanvasTexture {
       ctx.fillStyle = baseGrad;
       ctx.fillRect(0, 0, w, h);
 
-      for (let i = 0; i < 120; i++) {
-        const y = (i / 120) * h;
+      for (let i = 0; i < 64; i++) {
+        const y = (i / 64) * h;
         ctx.strokeStyle =
           i % 4 === 0 ? "rgba(44, 24, 12, 0.28)" : "rgba(164, 110, 68, 0.2)";
-        ctx.lineWidth = 1 + (i % 3);
+        ctx.lineWidth = 1 + (i % 2);
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.bezierCurveTo(
           w * 0.33,
-          y + Math.sin(i * 0.4) * 8,
+          y + Math.sin(i * 0.4) * 5,
           w * 0.66,
-          y - Math.cos(i * 0.3) * 7,
+          y - Math.cos(i * 0.3) * 4,
           w,
           y
         );
@@ -521,4 +514,220 @@ export function getClickHerePlaqueTexture(label = "Click here"): THREE.CanvasTex
     ctx.textBaseline = "middle";
     ctx.fillText(label, w / 2, h / 2 + 2);
   });
+}
+
+/**
+ * Lightweight 64x32 warm studio reflection environment texture (avoids expensive offscreen CubeCamera + PMREM compilation).
+ */
+export function getWarmStudioEnvTexture(): THREE.CanvasTexture {
+  const existing = textureCache.get("warm-studio-env");
+  if (existing) return existing;
+
+  const tex = makeCachedTexture("warm-studio-env", 64, 32, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#fff4dd");
+    grad.addColorStop(0.38, "#e6dfd5");
+    grad.addColorStop(0.55, "#8d8f7e");
+    grad.addColorStop(1, "#484a3e");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    const sunGrad = ctx.createRadialGradient(w * 0.5, h * 0.28, 1, w * 0.5, h * 0.28, w * 0.28);
+    sunGrad.addColorStop(0, "rgba(255, 241, 212, 0.95)");
+    sunGrad.addColorStop(1, "rgba(255, 241, 212, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, w, h);
+  });
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+export function getVenuePaverTexture(): THREE.CanvasTexture {
+  return makeCachedTexture(
+    "venue-paver",
+    256,
+    256,
+    (g, w, h) => {
+      g.fillStyle = "#b5a595";
+      g.fillRect(0, 0, w, h);
+      const bw = 32;
+      const bh = 16;
+      let idx = 0;
+      for (let y = 0; y < h / bh; y++) {
+        for (let x = -1; x < w / bw; x++) {
+          idx++;
+          const ox = (y % 2) * (bw / 2);
+          const v = Math.round(detRand(idx) * 26 - 13);
+          g.fillStyle = `rgb(${176 + v},${150 + v},${130 + v})`;
+          g.fillRect(x * bw + ox + 1, y * bh + 1, bw - 2, bh - 2);
+        }
+      }
+    },
+    [10, 10]
+  );
+}
+
+export function getVenuePanelTexture(wallW: number): THREE.CanvasTexture {
+  return makeCachedTexture(
+    `venue-panel-${wallW}`,
+    128,
+    256,
+    (g, w, h) => {
+      g.fillStyle = "#3b3c40";
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#8c8d92";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, w - 2, h - 2);
+      g.strokeStyle = "#26272a";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(0, h / 2);
+      g.lineTo(w, h / 2);
+      g.stroke();
+    },
+    [wallW / 1.9, 1]
+  );
+}
+
+export function getVenueBandTexture(wallW: number): THREE.CanvasTexture {
+  return makeCachedTexture(
+    `venue-band-${wallW}`,
+    128,
+    128,
+    (g, w, h) => {
+      g.fillStyle = "#ddd8d3";
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#8d8f7e";
+      g.lineWidth = 2.2;
+      const s = 64;
+      for (let i = 0; i < 2; i++) {
+        for (let j = 0; j < 2; j++) {
+          const cx = i * s + s / 2;
+          const cy = j * s + s / 2;
+          g.beginPath();
+          for (let k = 0; k < 16; k++) {
+            const a = (k * Math.PI) / 8;
+            const r = k % 2 ? 11 : 25;
+            g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          }
+          g.closePath();
+          g.stroke();
+          g.beginPath();
+          g.arc(cx, cy, 5, 0, Math.PI * 2);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(cx - s / 2, cy);
+          g.lineTo(cx - 25, cy);
+          g.moveTo(cx + 25, cy);
+          g.lineTo(cx + s / 2, cy);
+          g.moveTo(cx, cy - s / 2);
+          g.lineTo(cx, cy - 25);
+          g.moveTo(cx, cy + 25);
+          g.lineTo(cx, cy + s / 2);
+          g.stroke();
+        }
+      }
+    },
+    [wallW / 1.4, 1.3 / 1.4]
+  );
+}
+
+export function getVenueMaroonTexture(): THREE.CanvasTexture {
+  return makeCachedTexture(
+    "venue-maroon",
+    128,
+    128,
+    (g, w, h) => {
+      g.fillStyle = "#6d2c27";
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#e8d9cf";
+      g.fillStyle = "#e8d9cf";
+      g.lineWidth = 2;
+      for (let y = 0; y < 4; y++) {
+        for (let x = 0; x < 4; x++) {
+          const cx = x * 32 + (y % 2) * 16;
+          const cy = y * 32 + 16;
+          for (let r = 7; r <= 22; r += 7.5) {
+            g.beginPath();
+            g.arc(cx, cy + 15, r, Math.PI * 1.1, Math.PI * 1.9);
+            g.stroke();
+          }
+          g.beginPath();
+          g.moveTo(cx, cy + 15);
+          g.lineTo(cx, cy - 2);
+          g.stroke();
+          g.beginPath();
+          g.arc(cx, cy - 4, 2.5, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    },
+    [2, 2.4]
+  );
+}
+
+export function getVenueSignTexture(): THREE.CanvasTexture {
+  return makeCachedTexture("venue-sign", 1024, 320, (g, w) => {
+    g.clearRect(0, 0, w, 320);
+    g.fillStyle = "#ffffff";
+    g.textBaseline = "alphabetic";
+    g.font = '600 195px "Plus Jakarta Sans", Helvetica, Arial, sans-serif';
+    g.save();
+    g.translate(w / 2, 190);
+    const letters = ["A", "L", "M", "A"];
+    const widths = letters.map((c) => g.measureText(c).width);
+    const gap = 8;
+    const total = widths.reduce((a, b) => a + b, 0) + gap * 3;
+    let cursor = -total / 2;
+    g.textAlign = "left";
+    letters.forEach((c, idx) => {
+      g.fillText(c, cursor, 0);
+      cursor += widths[idx] + gap;
+    });
+    g.restore();
+
+    g.font = '500 54px "Plus Jakarta Sans", Helvetica, Arial, sans-serif';
+    g.textAlign = "center";
+    g.fillStyle = "#e4e5e8";
+    g.fillText("CONVENTION CENTRE", w / 2, 270);
+  });
+}
+
+/**
+ * Incrementally warms shared procedural textures during idle windows so scrolling
+ * into later chapters never stalls on synchronous Canvas2D creation.
+ */
+export function prewarmSharedTexturesStepwise(): () => void {
+  const jobs: Array<() => unknown> = [
+    () => getPlasterTexture(),
+    () => getTeakTexture(),
+    () => getRoofTileTexture(),
+    () => getCarpetTexture(),
+    () => getJaliAlphaTexture(),
+    () => getScrollParchmentTexture(),
+    () => getClickHerePlaqueTexture("Click here"),
+    () => getClickHerePlaqueTexture("Click or drag here"),
+    () => getVenuePaverTexture(),
+    () => getVenuePanelTexture(25),
+    () => getVenueBandTexture(25),
+    () => getVenueMaroonTexture(),
+    () => getVenueSignTexture(),
+    () => getWaterRippleBumpTexture(),
+  ];
+
+  let idx = 0;
+  let timer = 0;
+  let cancelled = false;
+
+  const step = () => {
+    if (cancelled || idx >= jobs.length) return;
+    jobs[idx++]();
+    timer = window.setTimeout(step, 85);
+  };
+
+  timer = window.setTimeout(step, 450);
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+  };
 }

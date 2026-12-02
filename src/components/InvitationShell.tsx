@@ -83,24 +83,47 @@ export function InvitationShell({
       });
     };
 
-    const onResize = () => {
-      measureSections();
+    let measureRaf = 0;
+    let lastDocHeight = document.documentElement.scrollHeight;
+    let lastVw = window.innerWidth;
+    let lastVh = window.innerHeight;
+
+    const scheduleMeasure = (force = false) => {
+      if (measureRaf) return;
+      measureRaf = requestAnimationFrame(() => {
+        measureRaf = 0;
+        const nextDocHeight = document.documentElement.scrollHeight;
+        const nextVw = window.innerWidth;
+        const nextVh = window.innerHeight;
+        if (
+          force ||
+          Math.abs(nextDocHeight - lastDocHeight) > 2 ||
+          nextVw !== lastVw ||
+          Math.abs(nextVh - lastVh) > 2
+        ) {
+          lastDocHeight = nextDocHeight;
+          lastVw = nextVw;
+          lastVh = nextVh;
+          measureSections();
+        }
+      });
     };
+
+    const onResize = () => scheduleMeasure(true);
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
 
     let ro: ResizeObserver | null = null;
     if (mainRef.current && typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => {
-        measureSections();
-      });
+      ro = new ResizeObserver(() => scheduleMeasure(false));
       ro.observe(mainRef.current);
     }
 
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      if (measureRaf) cancelAnimationFrame(measureRaf);
       ro?.disconnect();
     };
   }, []);
@@ -117,7 +140,7 @@ export function InvitationShell({
     >
       <div
         ref={rootRef}
-        className={`relative min-h-screen w-full ${
+        className={`relative min-h-screen w-full touch-pan-y ${
           (hydrated ? locale : initialLang) === "ml" ? "font-malayalam" : ""
         }`}
       >

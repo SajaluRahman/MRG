@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Images, X } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { getPerChapterProgress } from "@/lib/scrollStore";
-import { updateWorldState, useWorldState } from "@/lib/worldState";
+import { getPerChapterProgress, subscribeScrollProgress } from "@/lib/scrollStore";
+import { updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 function StandInArtwork({
@@ -83,13 +83,15 @@ function StandInArtwork({
 }
 
 export function Chapter06Story() {
-  const { locale, activeStoryIndex, galleryOpen, galleryStartIndex } =
-    useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const activeStoryIndex = useWorldSelector((s) => s.activeStoryIndex);
+  const galleryOpen = useWorldSelector((s) => s.galleryOpen);
+  const galleryStartIndex = useWorldSelector((s) => s.galleryStartIndex);
   const t = DICTIONARY[locale];
   const moments = INVITATION_CONFIG.storyMoments;
 
   const [modalIndex, setModalIndex] = useState(0);
-  const [vineDashOffset, setVineDashOffset] = useState(420);
+  const vinePathRef = useRef<SVGPathElement>(null);
   const triggerBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -97,16 +99,16 @@ export function Chapter06Story() {
     setModalIndex(galleryStartIndex);
   }, [galleryStartIndex]);
 
-  // Animate the flowing arabesque vine beneath the active story moment
+  // Animate the flowing arabesque vine beneath the active story moment without React re-renders
   useEffect(() => {
-    let raf = 0;
-    const update = () => {
-      const p = getPerChapterProgress(5);
-      setVineDashOffset(Math.round((1 - p) * 420));
-      raf = requestAnimationFrame(update);
+    const syncVine = () => {
+      if (vinePathRef.current) {
+        const p = getPerChapterProgress(5);
+        vinePathRef.current.style.strokeDashoffset = `${Math.round((1 - p) * 420)}`;
+      }
     };
-    raf = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(raf);
+    syncVine();
+    return subscribeScrollProgress(syncVine);
   }, []);
 
   // Return focus cleanly to the gallery trigger on Escape or Close
@@ -203,12 +205,13 @@ export function Chapter06Story() {
             aria-hidden="true"
           >
             <path
+              ref={vinePathRef}
               d="M4 10 Q 55 2, 105 10 T 210 10 T 315 10 T 416 10"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
               strokeDasharray="420"
-              strokeDashoffset={vineDashOffset}
+              strokeDashoffset={420}
             />
           </svg>
 

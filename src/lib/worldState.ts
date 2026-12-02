@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import type { SupportedLocale } from "@/config/i18n";
 
@@ -145,8 +145,20 @@ export function useWorldState(): WorldInteractiveState {
 }
 
 export function useWorldSelector<T>(selector: (s: WorldInteractiveState) => T): T {
-  const s = useWorldState();
-  return selector(s);
+  const ssrCtx = useContext(WorldSsrDefaultsContext);
+  const ssrState = useMemo(
+    () => ({
+      ...initialState,
+      locale: ssrCtx.locale,
+      previewArabic: ssrCtx.previewArabic,
+    }),
+    [ssrCtx.locale, ssrCtx.previewArabic]
+  );
+  return useSyncExternalStore(
+    subscribeWorldState,
+    () => selector(getWorldState()),
+    () => selector(ssrState)
+  );
 }
 
 export function lightNikkahPanel(index: number): void {

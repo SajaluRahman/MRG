@@ -310,14 +310,14 @@ export function PrayerHallScene() {
               >
                 <meshStandardMaterial map={teakTex} roughness={0.56} />
               </mesh>
-              <mesh position={[0, 5.14, 0]} castShadow>
+              <mesh position={[0, 5.14, 0]}>
                 <boxGeometry args={[0.84, 0.28, 0.56]} />
                 <meshStandardMaterial map={teakTex} roughness={0.58} />
               </mesh>
             </group>
           ))}
 
-          <mesh position={[0, 5.36, 0]} castShadow>
+          <mesh position={[0, 5.36, 0]}>
             <boxGeometry args={[9.6, 0.34, 0.28]} />
             <meshStandardMaterial map={teakTex} roughness={0.58} />
           </mesh>
@@ -326,7 +326,7 @@ export function PrayerHallScene() {
 
       {/* Longitudinal teak arcade beams along X = +-3.15 at Y = 5.26 */}
       {[-3.15, 3.15].map((bx, i) => (
-        <mesh key={`longbeam-${i}`} position={[bx, 5.26, -9.5]} castShadow>
+        <mesh key={`longbeam-${i}`} position={[bx, 5.26, -9.5]}>
           <boxGeometry args={[0.3, 0.32, 33.0]} />
           <meshStandardMaterial map={teakTex} roughness={0.58} />
         </mesh>
@@ -338,20 +338,20 @@ export function PrayerHallScene() {
         <meshStandardMaterial map={plasterTex} roughness={0.86} />
       </mesh>
       <group position={[0, 5.7, -9.5]}>
-        <mesh position={[-2.72, 0.96, 0]} rotation={[0, 0, 0.36]} castShadow receiveShadow>
+        <mesh position={[-2.72, 0.96, 0]} rotation={[0, 0, 0.36]}>
           <boxGeometry args={[5.85, 0.16, 33.8]} />
           <meshStandardMaterial map={roofTex} roughness={0.74} />
         </mesh>
-        <mesh position={[2.72, 0.96, 0]} rotation={[0, 0, -0.36]} castShadow receiveShadow>
+        <mesh position={[2.72, 0.96, 0]} rotation={[0, 0, -0.36]}>
           <boxGeometry args={[5.85, 0.16, 33.8]} />
           <meshStandardMaterial map={roofTex} roughness={0.74} />
         </mesh>
-        <mesh position={[0, 1.98, 0]} castShadow>
+        <mesh position={[0, 1.98, 0]}>
           <boxGeometry args={[0.38, 0.24, 33.9]} />
           <meshStandardMaterial map={teakTex} roughness={0.58} />
         </mesh>
         {[16.6, -16.6].map((gz, i) => (
-          <mesh key={i} position={[0, 0.72, gz]} castShadow>
+          <mesh key={i} position={[0, 0.72, gz]}>
             <boxGeometry args={[5.2, 1.15, 0.26]} />
             <meshStandardMaterial map={plasterTex} roughness={0.82} />
           </mesh>

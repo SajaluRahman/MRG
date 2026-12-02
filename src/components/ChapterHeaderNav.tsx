@@ -12,8 +12,13 @@ import {
 } from "lucide-react";
 import { CHAPTERS } from "@/config/chapters";
 import { DICTIONARY } from "@/config/i18n";
-import { scrollRuntime, scrollToChapter, useScrollDiscrete } from "@/lib/scrollStore";
-import { updateWorldState, useWorldState } from "@/lib/worldState";
+import {
+  scrollRuntime,
+  scrollToChapter,
+  subscribeScrollProgress,
+  useScrollDiscrete,
+} from "@/lib/scrollStore";
+import { updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 
 export function ChapterHeaderNav() {
@@ -21,21 +26,22 @@ export function ChapterHeaderNav() {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const { activeChapterIndex } = useScrollDiscrete();
-  const { locale, audioEnabled, reducedMotion, previewArabic } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const audioEnabled = useWorldSelector((s) => s.audioEnabled);
+  const reducedMotion = useWorldSelector((s) => s.reducedMotion);
+  const previewArabic = useWorldSelector((s) => s.previewArabic);
   const t = DICTIONARY[locale];
 
-  // Lightweight rAF progress bar update without React re-renders
+  // Zero-layout scroll progress bar update triggered only on scroll events
   useEffect(() => {
-    let raf = 0;
-    const tick = () => {
+    const syncBar = () => {
       if (progressBarRef.current) {
-        const pct = Math.min(100, Math.max(0, scrollRuntime.normalizedProgress * 100));
-        progressBarRef.current.style.width = `${pct.toFixed(2)}%`;
+        const scale = Math.min(1, Math.max(0, scrollRuntime.normalizedProgress));
+        progressBarRef.current.style.transform = `scaleX(${scale.toFixed(4)})`;
       }
-      raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    syncBar();
+    return subscribeScrollProgress(syncBar);
   }, []);
 
   useEffect(() => {
@@ -83,8 +89,8 @@ export function ChapterHeaderNav() {
       <div className="h-[3px] w-full bg-black/25">
         <div
           ref={progressBarRef}
-          className="h-full bg-gradient-to-r from-[#8D8F7E] via-[#DDD8D3] to-[#8D8F7E] transition-[width] duration-75"
-          style={{ width: "0%" }}
+          className="h-full w-full origin-left bg-gradient-to-r from-[#8D8F7E] via-[#DDD8D3] to-[#8D8F7E] will-change-transform"
+          style={{ transform: "scaleX(0)" }}
         />
       </div>
 

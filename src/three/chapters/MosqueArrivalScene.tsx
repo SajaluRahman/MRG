@@ -64,8 +64,8 @@ function PalmTree({ spec, reducedMotion }: { spec: PalmSpec; reducedMotion: bool
   const segments = 5;
   const frondAngles = useMemo(
     () =>
-      Array.from({ length: spec.kind === "coconut" ? 10 : 8 }, (_, i) => {
-        const count = spec.kind === "coconut" ? 10 : 8;
+      Array.from({ length: spec.kind === "coconut" ? 8 : 6 }, (_, i) => {
+        const count = spec.kind === "coconut" ? 8 : 6;
         return (i / count) * Math.PI * 2 + (spec.phase % 0.6);
       }),
     [spec.kind, spec.phase]
@@ -103,10 +103,9 @@ function PalmTree({ spec, reducedMotion }: { spec: PalmSpec; reducedMotion: bool
             key={i}
             position={[(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5]}
             rotation={[tiltX, 0, tiltZ]}
-            castShadow
-            receiveShadow
+            castShadow={i < 2}
           >
-            <cylinderGeometry args={[rTop, rBottom, len + 0.06, 8]} />
+            <cylinderGeometry args={[rTop, rBottom, len + 0.06, 7]} />
             <meshStandardMaterial
               color={spec.kind === "coconut" ? "#6e5642" : "#677252"}
               roughness={0.88}
@@ -115,37 +114,27 @@ function PalmTree({ spec, reducedMotion }: { spec: PalmSpec; reducedMotion: bool
         );
       })}
 
-      {/* Sculpted palm crownshaft + multi-segment drooping feathered fronds */}
+      {/* Sculpted palm crownshaft + two-segment feathered fronds */}
       <group ref={crownRef} position={[spec.leanX, spec.height, spec.leanZ]}>
-        <mesh position={[0, 0.06, 0]} castShadow>
-          <sphereGeometry args={[spec.kind === "coconut" ? 0.26 : 0.18, 10, 8]} />
+        <mesh position={[0, 0.06, 0]}>
+          <sphereGeometry args={[spec.kind === "coconut" ? 0.26 : 0.18, 8, 6]} />
           <meshStandardMaterial color="#3c5e3a" roughness={0.78} />
         </mesh>
         {frondAngles.map((angle, idx) => (
           <group key={idx} rotation={[0, angle, 0]}>
             <mesh
-              position={[0.72, 0.28, 0]}
-              rotation={[0, 0, spec.kind === "coconut" ? -0.18 : -0.32]}
-              castShadow
+              position={[0.85, 0.14, 0]}
+              rotation={[0, 0, spec.kind === "coconut" ? -0.95 : -1.05]}
             >
-              <coneGeometry args={[spec.kind === "coconut" ? 0.28 : 0.2, 1.5, 4]} />
+              <coneGeometry args={[spec.kind === "coconut" ? 0.28 : 0.2, 1.85, 4]} />
               <meshStandardMaterial color="#3d613b" roughness={0.76} />
             </mesh>
             <mesh
-              position={[1.72, -0.08, 0]}
-              rotation={[0, 0, spec.kind === "coconut" ? -0.82 : -0.92]}
-              castShadow
+              position={[1.95, -0.32, 0]}
+              rotation={[0, 0, spec.kind === "coconut" ? -1.65 : -1.72]}
             >
-              <coneGeometry args={[spec.kind === "coconut" ? 0.24 : 0.16, 1.35, 4]} />
-              <meshStandardMaterial color="#4a6f47" roughness={0.76} />
-            </mesh>
-            <mesh
-              position={[2.32, -0.78, 0]}
-              rotation={[0, 0, -1.25]}
-              castShadow
-            >
-              <coneGeometry args={[spec.kind === "coconut" ? 0.14 : 0.1, 0.9, 4]} />
-              <meshStandardMaterial color="#557951" roughness={0.78} />
+              <coneGeometry args={[spec.kind === "coconut" ? 0.2 : 0.14, 1.45, 4]} />
+              <meshStandardMaterial color="#4e734a" roughness={0.78} />
             </mesh>
           </group>
         ))}
@@ -187,8 +176,8 @@ export function MosqueArrivalScene() {
 
       {/* Garden foliage shrubs along outer compound perimeter */}
       {SHRUB_CLUSTERS.map((s, i) => (
-        <mesh key={i} position={s.pos} scale={s.scale} castShadow receiveShadow>
-          <dodecahedronGeometry args={[0.7, 1]} />
+        <mesh key={i} position={s.pos} scale={s.scale}>
+          <dodecahedronGeometry args={[0.7, 0]} />
           <meshStandardMaterial color={s.color} roughness={0.88} />
         </mesh>
       ))}
