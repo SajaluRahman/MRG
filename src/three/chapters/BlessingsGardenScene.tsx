@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { getTeakTexture, getWaterRippleBumpTexture } from "@/three/materials/textures";
 import { ClickHerePlaque } from "@/three/components/ClickHerePlaque";
 import { updateWorldState, useWorldSelector } from "@/lib/worldState";
@@ -108,7 +108,7 @@ export function BlessingsGardenScene() {
 
   useFrame((state, delta) => {
     const mesh = petalsMeshRef.current;
-    if (!mesh) return;
+    if (!mesh || !isObjectVisible(groupRef.current)) return;
 
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
@@ -263,8 +263,6 @@ export function BlessingsGardenScene() {
           </mesh>
         </group>
       ))}
-
-      <pointLight position={[0, 3.6, -104.8]} intensity={10} distance={16} color="#ffbc69" />
     </group>
   );
 }

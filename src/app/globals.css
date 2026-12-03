@@ -129,12 +129,17 @@ html[data-reduced-motion="true"] *::after {
   transform: rotateY(180deg);
 }
 
-/* Mobile & touch GPUs: skip expensive backdrop-filter blur readbacks over the live WebGL canvas */
+/* Mobile & touch GPUs: skip expensive backdrop-filter blur readbacks & shrink heavy shadows over WebGL */
 @media (max-width: 767px), (hover: none) and (pointer: coarse) {
   [class*="backdrop-blur"],
   .glass-panel-dark,
   .glass-panel-ivory {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
+  }
+
+  .shadow-2xl,
+  .shadow-xl {
+    box-shadow: 0 6px 16px rgba(18, 20, 15, 0.24) !important;
   }
 }

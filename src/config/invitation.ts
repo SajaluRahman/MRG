@@ -220,7 +220,7 @@ export const INVITATION_CONFIG = {
       titleMl: "റിൻസ ഇല്യാസ്",
       dateOrSeason: "Daughter of Illiyas & Sabira",
       caption:
-        "Rinsa Illiyas, daughter of Illiyas (son of the late Abooty Haji and Sabira) — stepping forward with grace into a blessed union.",
+        "Rinsa Illiyas, daughter of Illiyas (son of the late Abooty Haji) and Sabira — stepping forward with grace into a blessed union.",
       captionMl:
         "പരേതനായ അബൂട്ടി ഹാജിയുടെ മകൻ ഇല്യാസിന്റെയും സാബിറയുടെയും മകൾ റിൻസ ഇല്യാസ്.",
       imageUrl: "/images/bride-rinsa.jpg",

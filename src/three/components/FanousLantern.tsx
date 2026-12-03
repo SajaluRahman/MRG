@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { isObjectVisible } from "@/three/geometry/disposal";
 import { isUiTarget } from "@/three/utils/pointerGuard";
 
 interface FanousLanternProps {
@@ -37,7 +38,7 @@ export function FanousLantern({
 
   useFrame((state, delta) => {
     const pivot = pivotRef.current;
-    if (!pivot) return;
+    if (!pivot || !isObjectVisible(pivot)) return;
 
     if (swingImpulse !== lastImpulseRef.current) {
       lastImpulseRef.current = swingImpulse;

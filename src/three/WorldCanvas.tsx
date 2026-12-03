@@ -4,14 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CHAPTERS, type MoodName } from "@/config/chapters";
-import { scrollRuntime } from "@/lib/scrollStore";
-import { getWorldState, useWorldSelector } from "@/lib/worldState";
+import { scrollRuntime, updateScrollFromDom } from "@/lib/scrollStore";
+import {
+  countNikkahLit,
+  getWorldState,
+  updateWorldState,
+  useWorldSelector,
+} from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 import {
   getStonePaverBumpTexture,
   getStonePaverTexture,
   getWarmStudioEnvTexture,
-  prewarmSharedTexturesStepwise,
+  preloadAllExperienceAssets,
 } from "@/three/materials/textures";
 import { SkyLanternsScene } from "@/three/chapters/SkyLanternsScene";
 import { MosqueArrivalScene } from "@/three/chapters/MosqueArrivalScene";
@@ -94,6 +99,80 @@ const MOODS: Record<MoodName, MoodPalette> = {
   },
 };
 
+const ACCENT_LIGHT_GOLD = new THREE.Color("#ffb94d");
+const ACCENT_LIGHT_EMERALD = new THREE.Color("#25a179");
+const CHAPTER_ACCENT_COLORS = [
+  new THREE.Color("#ffd18a"), // 0 Sky
+  new THREE.Color("#ffd788"), // 1 Mosque
+  new THREE.Color("#ffd788"), // 2 Minaret
+  new THREE.Color("#ffdfa3"), // 3 Threshold
+  new THREE.Color("#fff2d6"), // 4 Prayer Hall
+  new THREE.Color("#fff1d2"), // 5 Story
+  new THREE.Color("#ffc56e"), // 6 Nikkah
+  new THREE.Color("#ffb94d"), // 7 Celebrations
+  new THREE.Color("#fff1d8"), // 8 Venue
+  new THREE.Color("#ffd28a"), // 9 Hospitality
+  new THREE.Color("#ffca74"), // 10 Schedule
+  new THREE.Color("#ffbc69"), // 11 Garden
+  new THREE.Color("#ffbe57"), // 12 Finale
+];
+
+function computeAccentTarget(
+  chapterIdx: number,
+  outPos: THREE.Vector3,
+  outColor: THREE.Color
+): { intensity: number; distance: number } {
+  const s = getWorldState();
+  outColor.copy(CHAPTER_ACCENT_COLORS[chapterIdx] ?? CHAPTER_ACCENT_COLORS[0]);
+  switch (chapterIdx) {
+    case 0:
+      outPos.set(0, 22, 46);
+      return { intensity: 14, distance: 40 };
+    case 1:
+    case 2:
+      outPos.set(3.9, 10.6, 17.8);
+      return { intensity: 8, distance: 16 };
+    case 3:
+      outPos.set(0, 3.8, 8.4);
+      return { intensity: 12, distance: 16 };
+    case 4: {
+      const gx = THREE.MathUtils.clamp(scrollRuntime.pointerX * 3.4, -3.6, 3.6);
+      const gz = THREE.MathUtils.clamp(-14.5 + scrollRuntime.pointerY * 4.5, -20.5, -5);
+      outPos.set(gx, 3.3, gz);
+      return { intensity: 15, distance: 26 };
+    }
+    case 5:
+      outPos.set(0, 4.9, -34.5);
+      return { intensity: 14, distance: 22 };
+    case 6: {
+      const lit = countNikkahLit(s.nikkahLitMask);
+      outPos.set(0, 2.3, -56.1);
+      return { intensity: 6 + lit * 3.5, distance: 18 };
+    }
+    case 7:
+      outPos.set(0, 3.2, -65.0);
+      outColor.copy(
+        s.activeCelebrationTint === "gold" ? ACCENT_LIGHT_GOLD : ACCENT_LIGHT_EMERALD
+      );
+      return { intensity: 16, distance: 20 };
+    case 8:
+      outPos.set(0, 4.2, -72.8);
+      return { intensity: 14, distance: 14 };
+    case 9:
+      outPos.set(0, 3.0, -82.6);
+      return { intensity: 4 + s.hospitalityLampsLit * 4.5, distance: 14 };
+    case 10:
+      outPos.set(0, 3.4, -92.6);
+      return { intensity: 14, distance: 16 };
+    case 11:
+      outPos.set(0, 3.6, -104.8);
+      return { intensity: 10, distance: 18 };
+    default:
+      outPos.set(0, 4.2, -118);
+      return { intensity: s.finaleLit ? 22 : 6, distance: 36 };
+  }
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -105,6 +184,7 @@ interface WorldDiagnostics {
   continuousChapter: number;
   geometries: number;
   textures: number;
+  worldLoaded: boolean;
 }
 
 declare global {
@@ -121,8 +201,7 @@ interface WorldSceneRigProps {
 
 /**
  * Single non-overlapping continuous stone ground across the entire architectural estate
- * (extending from Z = +66 behind camera in Ch 1 down to Z = -146 in Ch 13)
- * so there is never a floor gap or coplanar Y = 0 z-fighting seam.
+ * (extending from Z = +66 behind camera in Ch 1 down to Z = -146 in Ch 13).
  */
 function ContinuousEstateGround({ isMobile }: { isMobile: boolean }) {
   const stoneTex = useMemo(() => getStonePaverTexture([12, 60]), []);
@@ -145,32 +224,150 @@ function ContinuousEstateGround({ isMobile }: { isMobile: boolean }) {
   );
 }
 
+function isBucketVisible(slot: number, bucket: number): boolean {
+  const inW = (idx: number) => Math.abs(bucket - idx) <= 2.1;
+  switch (slot) {
+    case 0:
+      return inW(0) || bucket <= 1.8;
+    case 1:
+      return inW(1) || inW(2) || bucket <= 3.1;
+    case 2:
+      return inW(3);
+    case 3:
+      return inW(4);
+    case 4:
+      return inW(5);
+    case 5:
+      return inW(6) || inW(7);
+    case 6:
+      return inW(8);
+    case 7:
+      return inW(9);
+    case 8:
+      return inW(10);
+    case 9:
+      return inW(11);
+    case 10:
+      return inW(12);
+    default:
+      return false;
+  }
+}
+
+function computeVisibleList(bucket: number): string[] {
+  const labels = [
+    "ch1-sky",
+    "ch2-3-mosque",
+    "ch4-threshold",
+    "ch5-hall",
+    "ch6-story",
+    "ch7-8-nikkah",
+    "ch9-venue",
+    "ch10-hospitality",
+    "ch11-schedule",
+    "ch12-garden",
+    "ch13-finale",
+  ];
+  const out: string[] = [];
+  for (let i = 0; i < labels.length; i++) {
+    if (isBucketVisible(i, bucket)) out.push(labels[i]);
+  }
+  return out;
+}
+
 function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
   const { camera, scene, gl } = useThree();
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
   const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const accentLightRef = useRef<THREE.PointLight>(null);
   const fogRef = useRef<THREE.FogExp2>(null);
 
   const reducedMotion = useWorldSelector((s) => s.reducedMotion);
-  const [mosqueWarm, setMosqueWarm] = useState(false);
-  const [activeBucket, setActiveBucket] = useState(0);
+  const [scenesMounted, setScenesMounted] = useState(false);
 
-  // Assign lightweight 64x32 warm studio environment map & warm Mosque + textures smoothly
+  // Refs for all 11 pre-mounted chapter subtrees (toggled imperatively with zero React churn)
+  const slotRefs = useRef<Array<THREE.Group | null>>([]);
+  const compilingAllRef = useRef(true);
+  const lastBucketRef = useRef(-1);
+  const mountedListRef = useRef<string[]>(["ch1-sky", "ch2-3-mosque"]);
+
+  // Full 1st-screen preload & WebGL shader compile sequence
   useEffect(() => {
+    let cancelled = false;
     scene.environment = getWarmStudioEnvTexture();
-    const stopPrewarm = prewarmSharedTexturesStepwise();
-    const timer = setTimeout(() => setMosqueWarm(true), 80);
-    return () => {
-      clearTimeout(timer);
-      stopPrewarm();
+
+    const runPreload = async () => {
+      await preloadAllExperienceAssets(
+        (pct, stage) => {
+          if (!cancelled) {
+            updateWorldState({ loadProgress: pct, loadStage: stage });
+          }
+        },
+        () => cancelled
+      );
+      if (cancelled) return;
+
+      updateWorldState({
+        loadProgress: 74,
+        loadStage: "Mounting 3D estate sections...",
+      });
+      setScenesMounted(true);
+
+      // Allow R3F 2 frames to commit all 11 mounted subtrees into the Three.js scene
+      await new Promise<void>((res) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => res()))
+      );
+      if (cancelled) return;
+
+      updateWorldState({
+        loadProgress: 88,
+        loadStage: "Compiling shaders for smooth scrolling...",
+      });
+      await new Promise<void>((res) => requestAnimationFrame(() => res()));
+      if (cancelled) return;
+
+      // Ensure every chapter group is visible during shader pre-compilation
+      for (let i = 0; i < 11; i++) {
+        const g = slotRefs.current[i];
+        if (g) g.visible = true;
+      }
+
+      try {
+        gl.compile(scene, camera);
+      } catch {
+        // Ignore non-fatal driver warnings during precompile
+      }
+
+      compilingAllRef.current = false;
+
+      // Apply clean runtime visibility culling around initial chapter before reveal
+      const initialBucket = Math.min(
+        CHAPTERS.length - 1,
+        Math.max(0, Math.round(scrollRuntime.continuousChapter * 2) / 2)
+      );
+      for (let i = 0; i < 11; i++) {
+        const g = slotRefs.current[i];
+        if (g) g.visible = isBucketVisible(i, initialBucket);
+      }
+      lastBucketRef.current = initialBucket;
+      mountedListRef.current = computeVisibleList(initialBucket);
+
+      updateWorldState({
+        mosqueReady: true,
+        worldLoaded: true,
+        loadProgress: 100,
+        loadStage: "Ready",
+      });
     };
-  }, [scene]);
 
-  const mountedKeyRef = useRef("");
-  const mountedListRef = useRef<string[]>(["ch1-sky"]);
+    void runPreload();
 
-  // Adaptive DPR tracking: adjusts ONLY after sustained performance changes
+    return () => {
+      cancelled = true;
+    };
+  }, [camera, gl, scene]);
+
   const perfRef = useRef({
     accumTime: 0,
     frames: 0,
@@ -189,13 +386,27 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
   const tmpHemiGnd = useMemo(() => new THREE.Color(), []);
   const tmpSun = useMemo(() => new THREE.Color(), []);
   const tmpSunOffset = useMemo(() => new THREE.Vector3(), []);
+  const tmpAccentPosA = useMemo(() => new THREE.Vector3(), []);
+  const tmpAccentPosB = useMemo(() => new THREE.Vector3(), []);
+  const tmpAccentColA = useMemo(() => new THREE.Color(), []);
+  const tmpAccentColB = useMemo(() => new THREE.Color(), []);
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1);
+
+    // Sync latest browser scrollY straight at VSync so camera never lags behind swipe
+    updateScrollFromDom();
     const c = scrollRuntime.continuousChapter;
     const bucket = Math.min(CHAPTERS.length - 1, Math.max(0, Math.round(c * 2) / 2));
-    if (Math.abs(bucket - activeBucket) >= 0.49) {
-      setActiveBucket(bucket);
+
+    // Toggle scene subtree visibility purely in Three.js with zero React re-renders
+    if (!compilingAllRef.current && scenesMounted && bucket !== lastBucketRef.current) {
+      lastBucketRef.current = bucket;
+      for (let i = 0; i < 11; i++) {
+        const g = slotRefs.current[i];
+        if (g) g.visible = isBucketVisible(i, bucket);
+      }
+      mountedListRef.current = computeVisibleList(bucket);
     }
 
     // 1. Interpolate camera along continuous chapter curve
@@ -204,10 +415,8 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
     const frac = Math.min(1, Math.max(0, c - idxA));
     let transitionFrac = frac;
     if (idxA === 5) {
-      // Hold inside Story courtyard so both Jasalu (1/2) & Rinsa (2/2) stay in view before gliding to Nikkah
       transitionFrac = smoothstep(0.72, 1.0, frac);
     } else if (idxA === 8) {
-      // Hold on Alma Convention Center diorama while sticky venue card is pinned
       transitionFrac = smoothstep(0.58, 1.0, frac);
     }
     const eased = smoothstep(0, 1, transitionFrac);
@@ -236,7 +445,6 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
       tmpPos.x += arc * (isPortrait ? 0.8 : 1.6);
     }
 
-    // Ensure Ch 3 -> Ch 4 descent sweeps safely around outside & down in front of the Z=13.6 gateway before entering
     if (c >= 2.05 && c < 3.0) {
       const t = smoothstep(2.05, 3.0, c);
       if (t < 0.72) {
@@ -263,8 +471,7 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
       THREE.MathUtils.lerp(taz, tbz, eased)
     );
 
-    // Frame-rate-independent damping ensures consistent smooth camera motion across 30/60/120Hz displays
-    const damping = 1 - Math.exp(-(reducedMotion ? 16 : 9.5) * delta);
+    const damping = 1 - Math.exp(-(reducedMotion ? 22 : isMobile ? 18 : 13) * delta);
     camera.position.lerp(tmpPos, damping);
     currentLookRef.current.lerp(tmpTarget, damping);
     camera.lookAt(currentLookRef.current);
@@ -274,13 +481,13 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
       const fovB = isPortrait ? chB.portraitFov : chB.landscapeFov;
       const targetFov = THREE.MathUtils.lerp(fovA, fovB, eased);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        const fovDamping = 1 - Math.exp(-10.5 * delta);
+        const fovDamping = 1 - Math.exp(-14 * delta);
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, fovDamping);
         camera.updateProjectionMatrix();
       }
     }
 
-    // 2. Smooth lighting & mist mood progression: Dawn -> Daylight -> Dusk -> Night
+    // 2. Smooth lighting, pooled accent light & mist progression
     const moodA = MOODS[chA.mood];
     const moodB = MOODS[chB.mood];
 
@@ -326,13 +533,35 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
         moodB.sunIntensity,
         eased
       );
-      sunLightRef.current.position.set(
-        currentLookRef.current.x + tmpSunOffset.x,
-        tmpSunOffset.y,
-        currentLookRef.current.z + tmpSunOffset.z
+      if (!isMobile) {
+        sunLightRef.current.position.set(
+          currentLookRef.current.x + tmpSunOffset.x,
+          tmpSunOffset.y,
+          currentLookRef.current.z + tmpSunOffset.z
+        );
+        sunLightRef.current.target.position.copy(currentLookRef.current);
+        sunLightRef.current.target.updateMatrixWorld();
+      }
+    }
+
+    if (accentLightRef.current) {
+      const accA = computeAccentTarget(idxA, tmpAccentPosA, tmpAccentColA);
+      const accB = computeAccentTarget(idxB, tmpAccentPosB, tmpAccentColB);
+      const lightLerp = 1 - Math.exp(-10 * delta);
+      tmpAccentPosA.lerp(tmpAccentPosB, eased);
+      accentLightRef.current.position.lerp(tmpAccentPosA, lightLerp);
+      tmpAccentColA.lerp(tmpAccentColB, eased);
+      accentLightRef.current.color.lerp(tmpAccentColA, lightLerp);
+      accentLightRef.current.intensity = THREE.MathUtils.lerp(
+        accentLightRef.current.intensity,
+        THREE.MathUtils.lerp(accA.intensity, accB.intensity, eased),
+        lightLerp
       );
-      sunLightRef.current.target.position.copy(currentLookRef.current);
-      sunLightRef.current.target.updateMatrixWorld();
+      accentLightRef.current.distance = THREE.MathUtils.lerp(
+        accA.distance,
+        accB.distance,
+        eased
+      );
     }
 
     const activeMood = chA.mood;
@@ -347,10 +576,10 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
     perf.frames += 1;
     if (perf.accumTime >= 0.7) {
       const avgFps = perf.frames / perf.accumTime;
-      const minDpr = isMobile ? 0.9 : 1.0;
+      const minDpr = isMobile ? 0.85 : 1.0;
       const maxDpr = isMobile
-        ? Math.min(window.devicePixelRatio || 1, 1.25)
-        : Math.min(window.devicePixelRatio || 1, 1.6);
+        ? Math.min(window.devicePixelRatio || 1, 1.2)
+        : Math.min(window.devicePixelRatio || 1, 1.5);
       if (avgFps < 40) {
         perf.lowFpsStreakSec += perf.accumTime;
         perf.highFpsStreakSec = 0;
@@ -373,21 +602,18 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
       perf.frames = 0;
     }
 
-    // 4. Diagnostics snapshot for integration QA (avoid allocating per-frame arrays)
+    // 4. Diagnostics snapshot for integration QA
     if (typeof window !== "undefined") {
-      const key = `${bucket}|${mosqueWarm}`;
-      if (key !== mountedKeyRef.current) {
-        mountedKeyRef.current = key;
-        mountedListRef.current = computeMountedList(bucket, mosqueWarm);
-      }
       const diag = window.__WEDDING_DIAGNOSTICS__;
       const cont = Number(c.toFixed(3));
+      const worldLoaded = getWorldState().worldLoaded;
       if (diag) {
         diag.mountedChapters = mountedListRef.current;
         diag.dpr = dpr;
         diag.continuousChapter = cont;
         diag.geometries = gl.info.memory.geometries;
         diag.textures = gl.info.memory.textures;
+        diag.worldLoaded = worldLoaded;
       } else {
         window.__WEDDING_DIAGNOSTICS__ = {
           mountedChapters: mountedListRef.current,
@@ -395,25 +621,15 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
           continuousChapter: cont,
           geometries: gl.info.memory.geometries,
           textures: gl.info.memory.textures,
+          worldLoaded,
         };
       }
     }
   });
 
-  // Determine windowed mount flags: warm nearby chapters before showing, dispose distant chapters
-  const inWindow = (chapterIdx: number) => Math.abs(activeBucket - chapterIdx) <= 2.1;
-
-  const showSky = inWindow(0) || activeBucket <= 1.8;
-  const showMosque = mosqueWarm && (inWindow(1) || inWindow(2) || activeBucket <= 3.1);
-  const showThreshold = inWindow(3);
-  const showPrayerHall = inWindow(4);
-  const showStory = inWindow(5);
-  const showNikkah = inWindow(6) || inWindow(7);
-  const showVenue = inWindow(8);
-  const showHospitality = inWindow(9);
-  const showSchedule = inWindow(10);
-  const showBlessingsGarden = inWindow(11);
-  const showFinale = inWindow(12);
+  const setSlotRef = (idx: number) => (el: THREE.Group | null) => {
+    slotRefs.current[idx] = el;
+  };
 
   return (
     <>
@@ -428,8 +644,8 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
         position={[18, 22, 34]}
         intensity={1.75}
         color="#ffdcb0"
-        castShadow
-        shadow-mapSize={isMobile ? [512, 512] : [1024, 1024]}
+        castShadow={!isMobile}
+        shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0006}
         shadow-camera-near={1}
         shadow-camera-far={75}
@@ -438,39 +654,56 @@ function WorldSceneRig({ dpr, isMobile, setDpr }: WorldSceneRigProps) {
         shadow-camera-top={18}
         shadow-camera-bottom={-18}
       />
+      {/* Single pooled accent light moving seamlessly across chapters (zero shader recompilations) */}
+      <pointLight
+        ref={accentLightRef}
+        position={[0, 22, 46]}
+        intensity={14}
+        distance={40}
+        color="#ffd18a"
+      />
 
       <ContinuousEstateGround isMobile={isMobile} />
 
-      {showSky && <SkyLanternsScene />}
-      {showMosque && <MosqueArrivalScene />}
-      {showThreshold && <ThresholdScene />}
-      {showPrayerHall && <PrayerHallScene />}
-      {showStory && <StoryCourtyardScene />}
-      {showNikkah && <NikkahCourtyardScene />}
-      {showVenue && <VenueDioramaScene />}
-      {showHospitality && <HospitalityPavilionScene />}
-      {showSchedule && <ScheduleAlcoveScene />}
-      {showBlessingsGarden && <BlessingsGardenScene />}
-      {showFinale && <ThousandLanternsScene />}
+      <group ref={setSlotRef(0)}>
+        <SkyLanternsScene />
+      </group>
+      {scenesMounted && (
+        <>
+          <group ref={setSlotRef(1)}>
+            <MosqueArrivalScene />
+          </group>
+          <group ref={setSlotRef(2)}>
+            <ThresholdScene />
+          </group>
+          <group ref={setSlotRef(3)}>
+            <PrayerHallScene />
+          </group>
+          <group ref={setSlotRef(4)}>
+            <StoryCourtyardScene />
+          </group>
+          <group ref={setSlotRef(5)}>
+            <NikkahCourtyardScene />
+          </group>
+          <group ref={setSlotRef(6)}>
+            <VenueDioramaScene />
+          </group>
+          <group ref={setSlotRef(7)}>
+            <HospitalityPavilionScene />
+          </group>
+          <group ref={setSlotRef(8)}>
+            <ScheduleAlcoveScene />
+          </group>
+          <group ref={setSlotRef(9)}>
+            <BlessingsGardenScene />
+          </group>
+          <group ref={setSlotRef(10)}>
+            <ThousandLanternsScene />
+          </group>
+        </>
+      )}
     </>
   );
-}
-
-function computeMountedList(bucket: number, mosqueWarm: boolean): string[] {
-  const list: string[] = [];
-  const inW = (idx: number) => Math.abs(bucket - idx) <= 2.1;
-  if (inW(0) || bucket <= 1.8) list.push("ch1-sky");
-  if (mosqueWarm && (inW(1) || inW(2) || bucket <= 3.1)) list.push("ch2-3-mosque");
-  if (inW(3)) list.push("ch4-threshold");
-  if (inW(4)) list.push("ch5-hall");
-  if (inW(5)) list.push("ch6-story");
-  if (inW(6) || inW(7)) list.push("ch7-8-nikkah");
-  if (inW(8)) list.push("ch9-venue");
-  if (inW(9)) list.push("ch10-hospitality");
-  if (inW(10)) list.push("ch11-schedule");
-  if (inW(11)) list.push("ch12-garden");
-  if (inW(12)) list.push("ch13-finale");
-  return list;
 }
 
 interface WorldCanvasProps {
@@ -490,12 +723,13 @@ export function WorldCanvas({ eventSourceRef }: WorldCanvasProps) {
       (typeof window.matchMedia === "function" &&
         window.matchMedia("(pointer: coarse)").matches);
     setIsMobile(mobile);
-    const maxCap = mobile ? 1.15 : 1.5;
+    const maxCap = mobile ? 1.1 : 1.5;
     setDpr(Math.min(window.devicePixelRatio || 1, maxCap));
   }, []);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.buttons === 0) return;
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       scrollRuntime.pointerX = (e.clientX / vw) * 2 - 1;
@@ -505,19 +739,17 @@ export function WorldCanvas({ eventSourceRef }: WorldCanvasProps) {
     return () => window.removeEventListener("pointermove", onMove);
   }, []);
 
-  void getWorldState;
-
   return (
     <div
       className="pointer-events-none fixed inset-0 z-0 h-dvh w-full overflow-hidden"
       aria-hidden="true"
     >
       <Canvas
-        shadows={isMobile ? "basic" : "soft"}
+        shadows={isMobile ? false : "soft"}
         dpr={dpr}
         camera={{ position: [0, 24.5, 58], fov: 46, near: 0.1, far: 220 }}
         gl={{
-          antialias: true,
+          antialias: !isMobile,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.06,

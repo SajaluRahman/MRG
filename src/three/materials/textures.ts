@@ -693,9 +693,161 @@ export function getVenueSignTexture(): THREE.CanvasTexture {
   });
 }
 
+const photoTextureCache = new Map<string, THREE.Texture>();
+const imagePreloadCache = new Map<string, Promise<void>>();
+
+export function getCachedPhotoTexture(key: string): THREE.Texture | null {
+  return photoTextureCache.get(key) ?? null;
+}
+
 /**
- * Incrementally warms shared procedural textures during idle windows so scrolling
- * into later chapters never stalls on synchronous Canvas2D creation.
+ * Preloads & decodes an image URL for both DOM UI and Three.js textures.
+ */
+export function loadCachedPhotoTexture(
+  key: string,
+  url: string,
+  cropAspect?: number
+): Promise<THREE.Texture | null> {
+  const cached = photoTextureCache.get(key);
+  if (cached) return Promise.resolve(cached);
+
+  return new Promise((resolve) => {
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      url,
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.anisotropy = 4;
+        tex.userData = { shared: true };
+
+        if (cropAspect) {
+          const img = tex.image as { width?: number; height?: number } | undefined;
+          const imgAspect = img?.width && img?.height ? img.width / img.height : 0.72;
+          if (imgAspect < cropAspect) {
+            const repeatY = imgAspect / cropAspect;
+            tex.repeat.set(1, repeatY);
+            tex.offset.set(0, 1 - repeatY);
+          } else if (imgAspect > cropAspect) {
+            const repeatX = cropAspect / imgAspect;
+            tex.repeat.set(repeatX, 1);
+            tex.offset.set((1 - repeatX) * 0.5, 0);
+          }
+        }
+
+        tex.needsUpdate = true;
+        photoTextureCache.set(key, tex);
+        resolve(tex);
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
+}
+
+function decodeDomImage(url: string): Promise<void> {
+  const existing = imagePreloadCache.get(url);
+  if (existing) return existing;
+
+  const p = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        img.decode().then(() => resolve()).catch(() => resolve());
+      } else {
+        resolve();
+      }
+    };
+    img.onerror = () => resolve();
+    img.src = url;
+  });
+  imagePreloadCache.set(url, p);
+  return p;
+}
+
+/**
+ * Preloads all fonts, photography, card textures, and procedural textures before the invitation reveals.
+ */
+export async function preloadAllExperienceAssets(
+  onProgress: (pct: number, stage: string) => void,
+  isCancelled: () => boolean
+): Promise<void> {
+  onProgress(8, "Loading invitation photography...");
+
+  const domImages = [
+    "/images/nikkah-card.jpg",
+    "/images/wedding-card.jpg",
+    "/images/groom-jasalu.jpg",
+    "/images/bride-rinsa.jpg",
+    "/images/WhatsApp%20Image%202026-12-01%20at%2023.53.45.jpeg",
+    "/images/WhatsApp%20Image%202026-12-01%20at%2023.57.27.jpeg",
+  ];
+
+  const fontsPromise =
+    typeof document !== "undefined" && document.fonts?.ready
+      ? Promise.race([
+          document.fonts.ready.then(() => undefined),
+          new Promise<void>((res) => setTimeout(res, 1100)),
+        ])
+      : Promise.resolve();
+
+  await Promise.race([
+    Promise.allSettled([
+      fontsPromise,
+      ...domImages.map((u) => decodeDomImage(u)),
+      loadCachedPhotoTexture(
+        "prayer-left",
+        "/images/WhatsApp%20Image%202026-12-01%20at%2023.53.45.jpeg"
+      ),
+      loadCachedPhotoTexture(
+        "prayer-right",
+        "/images/WhatsApp%20Image%202026-12-01%20at%2023.57.27.jpeg"
+      ),
+      loadCachedPhotoTexture("story-groom", "/images/groom-jasalu.jpg", 0.9 / 1.28),
+      loadCachedPhotoTexture("story-bride", "/images/bride-rinsa.jpg", 0.9 / 1.28),
+    ]),
+    new Promise<void>((res) => setTimeout(res, 2600)),
+  ]);
+  if (isCancelled()) return;
+
+  onProgress(42, "Building courtyard & architectural textures...");
+
+  const procJobs: Array<() => unknown> = [
+    () => getStonePaverTexture([12, 60]),
+    () => getStonePaverTexture([6, 4]),
+    () => getStonePaverTexture([4, 2.5]),
+    () => getStonePaverBumpTexture([12, 60]),
+    () => getPlasterTexture(),
+    () => getTeakTexture(),
+    () => getRoofTileTexture(),
+    () => getCarpetTexture(),
+    () => getJaliAlphaTexture(),
+    () => getScrollParchmentTexture(),
+    () => getClickHerePlaqueTexture("Click here"),
+    () => getClickHerePlaqueTexture("Click or drag here"),
+    () => getVenuePaverTexture(),
+    () => getVenuePanelTexture(25),
+    () => getVenueBandTexture(25),
+    () => getVenueMaroonTexture(),
+    () => getVenueSignTexture(),
+    () => getWaterRippleBumpTexture(),
+    () => getWarmStudioEnvTexture(),
+  ];
+
+  for (let i = 0; i < procJobs.length; i += 3) {
+    if (isCancelled()) return;
+    procJobs[i]?.();
+    procJobs[i + 1]?.();
+    procJobs[i + 2]?.();
+    const frac = Math.min(1, (i + 3) / procJobs.length);
+    onProgress(Math.round(42 + frac * 26), "Building courtyard & architectural textures...");
+    await new Promise<void>((res) => requestAnimationFrame(() => res()));
+  }
+}
+
+/**
+ * Incrementally warms shared procedural textures during idle windows if needed.
  */
 export function prewarmSharedTexturesStepwise(): () => void {
   const jobs: Array<() => unknown> = [

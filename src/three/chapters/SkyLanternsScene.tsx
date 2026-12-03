@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { useWorldSelector } from "@/lib/worldState";
 
 interface LanternDriftSpec {
@@ -53,7 +53,7 @@ export function SkyLanternsScene() {
   useFrame((state) => {
     const body = instancedBodyRef.current;
     const cap = instancedCapRef.current;
-    if (!body || !cap) return;
+    if (!body || !cap || !isObjectVisible(groupRef.current)) return;
 
     const t = state.clock.elapsedTime;
     for (let i = 0; i < specs.length; i++) {
@@ -80,9 +80,6 @@ export function SkyLanternsScene() {
 
   return (
     <group ref={groupRef}>
-      {/* Warm dawn light glow from horizon */}
-      <pointLight position={[0, 22, 46]} intensity={14} distance={40} color="#ffd18a" />
-
       {/* Instanced glowing glass bodies */}
       <instancedMesh ref={instancedBodyRef} args={[undefined, undefined, specs.length]}>
         <cylinderGeometry args={[0.18, 0.14, 0.42, 6]} />

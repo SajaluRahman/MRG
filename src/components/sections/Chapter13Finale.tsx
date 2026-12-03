@@ -4,18 +4,16 @@ import { Flame, RotateCcw } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
 import { scrollToChapter } from "@/lib/scrollStore";
-import { triggerLanternWave, useWorldState } from "@/lib/worldState";
+import { triggerLanternWave, useWorldSelector } from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 export function Chapter13Finale() {
-  const {
-    locale,
-    previewArabic,
-    reducedMotion,
-    finaleLit,
-    finaleProgress,
-  } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const previewArabic = useWorldSelector((s) => s.previewArabic);
+  const reducedMotion = useWorldSelector((s) => s.reducedMotion);
+  const finaleLit = useWorldSelector((s) => s.finaleLit);
+  const finaleProgress = useWorldSelector((s) => s.finaleProgress);
   const t = DICTIONARY[locale];
 
   const handleIgnite = () => {

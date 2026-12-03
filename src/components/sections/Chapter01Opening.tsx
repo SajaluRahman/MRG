@@ -4,11 +4,14 @@ import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { useWorldState } from "@/lib/worldState";
+import { useWorldSelector } from "@/lib/worldState";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 export function Chapter01Opening() {
-  const { locale, previewArabic, reducedMotion, mosqueReady } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const previewArabic = useWorldSelector((s) => s.previewArabic);
+  const reducedMotion = useWorldSelector((s) => s.reducedMotion);
+  const worldLoaded = useWorldSelector((s) => s.worldLoaded);
   const t = DICTIONARY[locale];
   const [readinessTimedOut, setReadinessTimedOut] = useState(false);
 
@@ -18,7 +21,7 @@ export function Chapter01Opening() {
     return () => clearTimeout(timer);
   }, []);
 
-  const canEnter = mosqueReady || readinessTimedOut;
+  const canEnter = worldLoaded || readinessTimedOut;
   const bismillah =
     INVITATION_CONFIG.openingBismillah ??
     (previewArabic ? INVITATION_CONFIG.previewArabicBismillah : null);

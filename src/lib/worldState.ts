@@ -28,6 +28,9 @@ export interface WorldInteractiveState {
   reducedMotion: boolean;
   audioEnabled: boolean;
   mosqueReady: boolean;
+  worldLoaded: boolean;
+  loadProgress: number;
+  loadStage: string;
 
   // Chapter 4: Threshold
   girihManualReveal: number; // 0..1 contributed by pointer trace/taps
@@ -75,6 +78,9 @@ const initialState: WorldInteractiveState = {
   reducedMotion: false,
   audioEnabled: false,
   mosqueReady: false,
+  worldLoaded: false,
+  loadProgress: 0,
+  loadStage: "Initializing estate...",
 
   girihManualReveal: 0,
   doorLanternSwings: [0, 0, 0],

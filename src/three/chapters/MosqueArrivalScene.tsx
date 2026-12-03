@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FanousLantern } from "@/three/components/FanousLantern";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import {
   getJaliAlphaTexture,
   getPlasterTexture,
@@ -73,7 +73,7 @@ function PalmTree({ spec, reducedMotion }: { spec: PalmSpec; reducedMotion: bool
 
   useFrame((state) => {
     const crown = crownRef.current;
-    if (!crown || reducedMotion) return;
+    if (!crown || reducedMotion || !isObjectVisible(crown)) return;
     const t = state.clock.elapsedTime * 0.85 + spec.phase;
     crown.rotation.z = Math.sin(t) * 0.045;
     crown.rotation.x = Math.cos(t * 0.7) * 0.03;
@@ -414,7 +414,6 @@ export function MosqueArrivalScene() {
               roughness={0.35}
             />
           </mesh>
-          <pointLight position={[0, 0.1, 0]} intensity={7} distance={11} color="#ffd788" />
         </group>
 
         <group position={[0, 11.15, 0]}>

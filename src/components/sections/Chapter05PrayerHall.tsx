@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Eye, ScrollText, X } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { getWorldState, updateWorldState, useWorldState } from "@/lib/worldState";
+import { getWorldState, updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
@@ -24,7 +24,9 @@ const SCROLL_MODAL_CARDS = {
 } as const;
 
 export function Chapter05PrayerHall() {
-  const { locale, scrollsManualReveal, activePrayerScrollModal } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const scrollsManualReveal = useWorldSelector((s) => s.scrollsManualReveal);
+  const activePrayerScrollModal = useWorldSelector((s) => s.activePrayerScrollModal);
   const t = DICTIONARY[locale];
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);

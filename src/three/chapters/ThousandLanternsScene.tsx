@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { FanousLantern } from "@/three/components/FanousLantern";
 import { ClickHerePlaque } from "@/three/components/ClickHerePlaque";
 import { getPerChapterProgress } from "@/lib/scrollStore";
@@ -80,7 +80,7 @@ export function ThousandLanternsScene() {
     const bodies = bodiesRef.current;
     const halos = halosRef.current;
     const caps = capsRef.current;
-    if (!bodies || !halos || !caps) return;
+    if (!bodies || !halos || !caps || !isObjectVisible(groupRef.current)) return;
 
     const p13 = getPerChapterProgress(12);
     const nowMs = performance.now();
@@ -227,13 +227,6 @@ export function ThousandLanternsScene() {
           depthWrite={false}
         />
       </instancedMesh>
-
-      <pointLight
-        position={[0, 4.2, -118]}
-        intensity={finaleLit ? 22 : 4}
-        distance={36}
-        color="#ffbe57"
-      />
     </group>
   );
 }

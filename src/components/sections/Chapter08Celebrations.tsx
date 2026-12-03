@@ -4,7 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { RotateCw } from "lucide-react";
 import { INVITATION_CONFIG, type EventRecord } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { updateWorldState, useWorldState } from "@/lib/worldState";
+import { updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 function CelebrationCard({
@@ -165,7 +165,8 @@ function CelebrationCard({
 }
 
 export function Chapter08Celebrations() {
-  const { locale, reducedMotion } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const reducedMotion = useWorldSelector((s) => s.reducedMotion);
   const t = DICTIONARY[locale];
 
   return (

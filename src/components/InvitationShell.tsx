@@ -12,6 +12,7 @@ import {
   WorldSsrDefaultsContext,
 } from "@/lib/worldState";
 import { WorldCanvas } from "@/three/WorldCanvas";
+import { PreloaderOverlay } from "@/components/PreloaderOverlay";
 import { ChapterHeaderNav } from "@/components/ChapterHeaderNav";
 import { Chapter01Opening } from "@/components/sections/Chapter01Opening";
 import { Chapter02MosqueArrival } from "@/components/sections/Chapter02MosqueArrival";
@@ -41,6 +42,7 @@ export function InvitationShell({
   const [hydrated, setHydrated] = useState(false);
   const locale = useWorldSelector((s) => s.locale);
   const reducedMotion = useWorldSelector((s) => s.reducedMotion);
+  const worldLoaded = useWorldSelector((s) => s.worldLoaded);
 
   // Initialize locale, optional Arabic preview param, and OS reduced-motion preference
   useEffect(() => {
@@ -128,6 +130,14 @@ export function InvitationShell({
     };
   }, []);
 
+  // Re-measure cleanly right when 1st-screen preloader finishes unlocking layout
+  useEffect(() => {
+    if (worldLoaded) {
+      measureSections();
+      updateScrollFromDom();
+    }
+  }, [worldLoaded]);
+
   void getWorldState;
 
   return (
@@ -144,6 +154,9 @@ export function InvitationShell({
           (hydrated ? locale : initialLang) === "ml" ? "font-malayalam" : ""
         }`}
       >
+        {/* 1st-screen loading overlay until textures, fonts & all 3D chapters compile */}
+        <PreloaderOverlay />
+
         {/* Single persistent Three.js canvas spanning the entire 13-chapter journey */}
         <WorldCanvas eventSourceRef={rootRef} />
 

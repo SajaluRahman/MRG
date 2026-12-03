@@ -5,16 +5,18 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { FanousLantern } from "@/three/components/FanousLantern";
 import { ClickHerePlaque } from "@/three/components/ClickHerePlaque";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import {
+  getCachedPhotoTexture,
   getCarpetTexture,
   getJaliAlphaTexture,
   getPlasterTexture,
   getRoofTileTexture,
   getScrollParchmentTexture,
   getTeakTexture,
+  loadCachedPhotoTexture,
 } from "@/three/materials/textures";
-import { getPerChapterProgress, scrollRuntime } from "@/lib/scrollStore";
+import { getPerChapterProgress } from "@/lib/scrollStore";
 import { getWorldState, updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 import { isUiTarget } from "@/three/utils/pointerGuard";
@@ -76,46 +78,33 @@ function FamilyParchmentScroll({
   const sheetRef = useRef<THREE.Mesh>(null);
   const frontArtworkRef = useRef<THREE.Mesh>(null);
   const bottomRodRef = useRef<THREE.Mesh>(null);
-  const [cardTexture, setCardTexture] = useState<THREE.Texture | null>(null);
+  const [cardTexture, setCardTexture] = useState<THREE.Texture | null>(() =>
+    getCachedPhotoTexture(`prayer-${side}`)
+  );
 
   const spec = SCROLL_CARD_ASSETS[side];
   const topRollerY = 1.82;
 
   useEffect(() => {
+    const cached = getCachedPhotoTexture(`prayer-${side}`);
+    if (cached) {
+      setCardTexture(cached);
+      return;
+    }
+
     let active = true;
-    let loadedTex: THREE.Texture | null = null;
-    const loader = new THREE.TextureLoader();
-
-    loader.load(
-      spec.url,
-      (tex) => {
-        if (!active) {
-          tex.dispose();
-          return;
-        }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.anisotropy = 8;
-        tex.needsUpdate = true;
-        loadedTex = tex;
+    void loadCachedPhotoTexture(`prayer-${side}`, spec.url).then((tex) => {
+      if (active && tex) {
         setCardTexture(tex);
-      },
-      undefined,
-      () => {
-        // Fallback silently to ornamental parchment if image fails
       }
-    );
-
+    });
     return () => {
       active = false;
-      if (loadedTex) {
-        loadedTex.dispose();
-      }
     };
-  }, [spec.url]);
+  }, [side, spec.url]);
 
   useFrame(() => {
+    if (!isObjectVisible(sheetRef.current)) return;
     const reveal = THREE.MathUtils.clamp(unrollRef.current, 0.24, 1);
     const height = 0.24 + reveal * (spec.maxHeight - 0.24);
     const frac = Math.min(1, Math.max(0.15, height / spec.maxHeight));
@@ -219,7 +208,6 @@ function FamilyParchmentScroll({
  */
 export function PrayerHallScene() {
   const groupRef = useRef<THREE.Group>(null);
-  const grazeLightRef = useRef<THREE.PointLight>(null);
   const scrollUnrollRef = useRef(0.32);
 
   const reducedMotion = useWorldSelector((s) => s.reducedMotion);
@@ -243,6 +231,7 @@ export function PrayerHallScene() {
   }, [turnedPillarGeo]);
 
   useFrame(() => {
+    if (!isObjectVisible(groupRef.current)) return;
     const p = getPerChapterProgress(4);
     const manual = getWorldState().scrollsManualReveal;
     const target = Math.max(Math.min(1, 0.25 + p * 0.95), manual);
@@ -251,21 +240,6 @@ export function PrayerHallScene() {
       target,
       reducedMotion ? 0.35 : 0.14
     );
-
-    if (grazeLightRef.current) {
-      const targetX = THREE.MathUtils.clamp(scrollRuntime.pointerX * 3.4, -3.6, 3.6);
-      const targetZ = THREE.MathUtils.clamp(-11 + scrollRuntime.pointerY * 5.0, -20, -2);
-      grazeLightRef.current.position.x = THREE.MathUtils.lerp(
-        grazeLightRef.current.position.x,
-        targetX,
-        0.08
-      );
-      grazeLightRef.current.position.z = THREE.MathUtils.lerp(
-        grazeLightRef.current.position.z,
-        targetZ,
-        0.08
-      );
-    }
   });
 
   const handleOpenScroll = (side: "left" | "right") => {
@@ -413,16 +387,6 @@ export function PrayerHallScene() {
           reducedMotion={reducedMotion}
         />
       ))}
-
-      {/* Subtle pointer-grazing sunlight + dedicated scroll gallery illumination */}
-      <pointLight
-        ref={grazeLightRef}
-        position={[0, 3.6, -11]}
-        intensity={14}
-        distance={26}
-        color="#fff0cc"
-      />
-      <pointLight position={[0, 2.75, -19.2]} intensity={8} distance={9} color="#fff6e2" />
 
       {/* Central Ceremonial Carved Teak Rehal & Closed Plain Volume at [0, 0.02, -21.0] */}
       <group position={[0, 0.02, -21.0]}>

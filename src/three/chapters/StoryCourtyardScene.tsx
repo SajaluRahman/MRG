@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { INVITATION_CONFIG, type StoryMoment } from "@/config/invitation";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import {
+  getCachedPhotoTexture,
   getPlasterTexture,
   getStoryStandInTexture,
   getTeakTexture,
+  loadCachedPhotoTexture,
 } from "@/three/materials/textures";
 import { getPerChapterProgress } from "@/lib/scrollStore";
 import { updateWorldState, useWorldSelector } from "@/lib/worldState";
@@ -35,71 +37,43 @@ function HangingStoryFrame({
   const dragStartRef = useRef<number | null>(null);
   const draggedRef = useRef(false);
 
-  const [photoTex, setPhotoTex] = useState<THREE.Texture | null>(null);
+  const cacheKey = `story-${moment.id}`;
+  const [photoTex, setPhotoTex] = useState<THREE.Texture | null>(() =>
+    getCachedPhotoTexture(cacheKey)
+  );
   const standInTex = useMemo(
     () => getStoryStandInTexture(moment.placeholderMotif),
     [moment.placeholderMotif]
   );
   const teakTex = useMemo(() => getTeakTexture(), []);
 
-  // Load approved portrait texture cleanly with upper-centered crop matching 0.90 x 1.28 canvas
+  // Load approved portrait texture cleanly with prewarmed cache fallback
   useEffect(() => {
     if (!moment.imageUrl) {
       setPhotoTex(null);
       return;
     }
 
+    const cached = getCachedPhotoTexture(cacheKey);
+    if (cached) {
+      setPhotoTex(cached);
+      return;
+    }
+
     let active = true;
-    let loaded: THREE.Texture | null = null;
-    const loader = new THREE.TextureLoader();
-
-    loader.load(
-      moment.imageUrl,
-      (tex) => {
-        if (!active) {
-          tex.dispose();
-          return;
-        }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.anisotropy = 8;
-
-        const img = tex.image as { width?: number; height?: number } | undefined;
-        const imgAspect =
-          img?.width && img?.height ? img.width / img.height : 0.72;
-        const frameAspect = 0.9 / 1.28;
-        if (imgAspect < frameAspect) {
-          const repeatY = imgAspect / frameAspect;
-          tex.repeat.set(1, repeatY);
-          tex.offset.set(0, 1 - repeatY);
-        } else if (imgAspect > frameAspect) {
-          const repeatX = frameAspect / imgAspect;
-          tex.repeat.set(repeatX, 1);
-          tex.offset.set((1 - repeatX) * 0.5, 0);
-        }
-
-        tex.needsUpdate = true;
-        loaded = tex;
+    void loadCachedPhotoTexture(cacheKey, moment.imageUrl, 0.9 / 1.28).then((tex) => {
+      if (active && tex) {
         setPhotoTex(tex);
-      },
-      undefined,
-      () => {
-        // Keep fallback texture if photo fails to load
       }
-    );
-
+    });
     return () => {
       active = false;
-      if (loaded) {
-        loaded.dispose();
-      }
     };
-  }, [moment.imageUrl]);
+  }, [cacheKey, moment.imageUrl]);
 
   useFrame((state, delta) => {
     const g = swingRef.current;
-    if (!g) return;
+    if (!g || !isObjectVisible(g)) return;
     const dt = Math.min(delta, 0.05);
     const stiffness = 12;
     const damping = 2.6;
@@ -219,6 +193,7 @@ export function StoryCourtyardScene() {
   }, []);
 
   useFrame(() => {
+    if (!isObjectVisible(groupRef.current)) return;
     const p = getPerChapterProgress(5);
     const maxIdx = Math.max(0, moments.length - 1);
     const idx = Math.min(maxIdx, Math.max(0, Math.round(p * maxIdx)));
@@ -315,9 +290,6 @@ export function StoryCourtyardScene() {
           />
         ))}
       </group>
-
-      {/* Warm sunlit courtyard bounce */}
-      <pointLight position={[0, 5.2, -34]} intensity={14} distance={22} color="#fff1d2" />
     </group>
   );
 }

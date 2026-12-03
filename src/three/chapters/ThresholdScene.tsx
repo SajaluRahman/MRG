@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { FanousLantern } from "@/three/components/FanousLantern";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { createBakedGirihPattern } from "@/three/geometry/girih";
 import {
   getPlasterTexture,
@@ -123,6 +123,7 @@ export function ThresholdScene() {
   }, [girih]);
 
   useFrame(() => {
+    if (!isObjectVisible(groupRef.current)) return;
     const p = getPerChapterProgress(3);
     const manual = getWorldState().girihManualReveal;
     const targetReveal = Math.max(Math.min(1, p * 1.15), manual);
@@ -149,6 +150,7 @@ export function ThresholdScene() {
 
   const handleFloorPointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (isUiTarget(e)) return;
+    if (e.pointerType !== "mouse" && e.buttons === 0) return;
     const now = performance.now();
     if (now - lastTraceUpdateRef.current < 45) return;
     lastTraceUpdateRef.current = now;
@@ -293,9 +295,6 @@ export function ThresholdScene() {
         onInteract={() => ringLantern(2, 1.08)}
         reducedMotion={reducedMotion}
       />
-
-      {/* Warm brass doorway accent bounce */}
-      <pointLight position={[0, 3.8, 8.4]} intensity={11} distance={14} color="#ffdfa3" />
     </group>
   );
 }

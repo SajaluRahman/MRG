@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import {
   getVenueBandTexture,
   getVenueMaroonTexture,
@@ -120,7 +120,7 @@ export function VenueDioramaScene() {
   }, [fairyLines]);
 
   useFrame((_, delta) => {
-    if (turntableRef.current) {
+    if (turntableRef.current && isObjectVisible(groupRef.current)) {
       const k = 1 - Math.exp(-10 * Math.min(delta, 0.1));
       turntableRef.current.rotation.y = THREE.MathUtils.lerp(
         turntableRef.current.rotation.y,
@@ -425,8 +425,6 @@ export function VenueDioramaScene() {
           </group>
         </group>
       </group>
-
-      <pointLight position={[0, 4.2, 2.2]} intensity={14} distance={12} color="#fff1d8" />
     </group>
   );
 }

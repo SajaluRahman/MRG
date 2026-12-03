@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { getPlasterTexture, getTeakTexture } from "@/three/materials/textures";
 import { FanousLantern } from "@/three/components/FanousLantern";
 import { useWorldSelector } from "@/lib/worldState";
@@ -28,7 +28,7 @@ export function ScheduleAlcoveScene() {
   }, []);
 
   useFrame((state) => {
-    if (!starRef.current) return;
+    if (!starRef.current || !isObjectVisible(groupRef.current)) return;
     const targetRot =
       activeTab === "nikkah" ? -0.45 : activeTab === "wedding" ? 0.45 : 0;
     const subtleIdle = reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.7) * 0.06;
@@ -131,13 +131,6 @@ export function ScheduleAlcoveScene() {
           </mesh>
         </group>
       </group>
-
-      <pointLight
-        position={[0, 3.4, -92.6]}
-        intensity={14}
-        distance={14}
-        color="#ffca74"
-      />
     </group>
   );
 }

@@ -32,6 +32,7 @@ export function SectionWrapper({
       data-chapter={chapterIndex + 1}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : `${meta.id}-heading`}
+      style={{ contain: "layout style" }}
       className={`pointer-events-none relative w-full ${className}`}
     >
       {children}

@@ -219,13 +219,6 @@ export function HospitalityPavilionScene() {
           />
         )}
       </group>
-
-      <pointLight
-        position={[0, 3.0, 0.8]}
-        intensity={4 + lampsLit * 4.5}
-        distance={13}
-        color="#ffd28a"
-      />
     </group>
   );
 }

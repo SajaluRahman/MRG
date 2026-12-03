@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { ClickHerePlaque } from "@/three/components/ClickHerePlaque";
-import { disposeObject3D } from "@/three/geometry/disposal";
+import { disposeObject3D, isObjectVisible } from "@/three/geometry/disposal";
 import { getPerChapterProgress } from "@/lib/scrollStore";
 import {
   countNikkahLit,
@@ -22,10 +22,8 @@ import { isUiTarget } from "@/three/utils/pointerGuard";
  */
 export function NikkahCourtyardScene() {
   const groupRef = useRef<THREE.Group>(null);
-  const tintLightRef = useRef<THREE.PointLight>(null);
   const litMask = useWorldSelector((s) => s.nikkahLitMask);
   const allLit = countNikkahLit(litMask) === 5;
-  const celebrationTint = useWorldSelector((s) => s.activeCelebrationTint);
   const autoScrollUnlockedRef = useRef<number>(-1);
 
   useEffect(() => {
@@ -34,6 +32,7 @@ export function NikkahCourtyardScene() {
   }, []);
 
   useFrame(() => {
+    if (!isObjectVisible(groupRef.current)) return;
     // Allow scroll progress through Chapter 7 to gently ignite panels if guest scrolls past
     const p7 = getPerChapterProgress(6);
     if (p7 > 0.35) {
@@ -46,15 +45,6 @@ export function NikkahCourtyardScene() {
         }
         autoScrollUnlockedRef.current = targetStep;
       }
-    }
-
-    // Smoothly tint the Celebrations courtyard between warm gold (Nikkah) and emerald-night (Wedding)
-    if (tintLightRef.current) {
-      const targetColor =
-        celebrationTint === "gold"
-          ? new THREE.Color("#ffb94d")
-          : new THREE.Color("#25a179");
-      tintLightRef.current.color.lerp(targetColor, 0.08);
     }
   });
 
@@ -185,13 +175,6 @@ export function NikkahCourtyardScene() {
             onActivate={handleLightLamp}
           />
         )}
-
-        <pointLight
-          position={[0, 2.3, 0.4]}
-          intensity={6 + litMask.filter(Boolean).length * 3.5}
-          distance={16}
-          color="#ffc56e"
-        />
       </group>
 
       {/* Chapter 8 Celebrations Courtyard Portal & Grounded Brass Braziers (Z = -67.5) */}
@@ -241,14 +224,6 @@ export function NikkahCourtyardScene() {
           <boxGeometry args={[9.4, 0.52, 0.72]} />
           <meshStandardMaterial color="#ddd8d3" roughness={0.8} />
         </mesh>
-
-        <pointLight
-          ref={tintLightRef}
-          position={[0, 3.2, 2.5]}
-          intensity={16}
-          distance={20}
-          color="#ffb94d"
-        />
       </group>
     </group>
   );

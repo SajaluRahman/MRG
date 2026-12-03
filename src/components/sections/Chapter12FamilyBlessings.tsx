@@ -4,12 +4,13 @@ import { useState } from "react";
 import { Check, Copy, Flower2 } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { updateWorldState, useWorldState } from "@/lib/worldState";
+import { updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { ambientAudio } from "@/lib/audio";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 export function Chapter12FamilyBlessings() {
-  const { locale, poolPetalsDrifting } = useWorldState();
+  const locale = useWorldSelector((s) => s.locale);
+  const poolPetalsDrifting = useWorldSelector((s) => s.poolPetalsDrifting);
   const t = DICTIONARY[locale];
   const [copied, setCopied] = useState(false);
 

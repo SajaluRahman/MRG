@@ -1,6 +1,18 @@
 import * as THREE from "three";
 
 /**
+ * Checks whether an Object3D and all ancestors up to Scene are currently visible.
+ */
+export function isObjectVisible(object: THREE.Object3D | null | undefined): boolean {
+  let cur: THREE.Object3D | null | undefined = object;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
  * Safely disposes GPU geometries, materials, and chapter-owned textures inside an Object3D subtree.
  * Preserves textures flagged with `userData.shared = true` (cached shared procedural textures).
  */
