@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Eye, ScrollText, X } from "lucide-react";
+import { X } from "lucide-react";
 import { INVITATION_CONFIG } from "@/config/invitation";
 import { DICTIONARY } from "@/config/i18n";
-import { getWorldState, updateWorldState, useWorldSelector } from "@/lib/worldState";
-import { ambientAudio } from "@/lib/audio";
+import { updateWorldState, useWorldSelector } from "@/lib/worldState";
 import { SectionWrapper } from "@/components/sections/SectionWrapper";
 
 const SCROLL_MODAL_CARDS = {
@@ -25,11 +24,9 @@ const SCROLL_MODAL_CARDS = {
 
 export function Chapter05PrayerHall() {
   const locale = useWorldSelector((s) => s.locale);
-  const scrollsManualReveal = useWorldSelector((s) => s.scrollsManualReveal);
   const activePrayerScrollModal = useWorldSelector((s) => s.activePrayerScrollModal);
   const t = DICTIONARY[locale];
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const lastTriggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!activePrayerScrollModal) return;
@@ -38,7 +35,6 @@ export function Chapter05PrayerHall() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         updateWorldState({ activePrayerScrollModal: null });
-        setTimeout(() => lastTriggerRef.current?.focus(), 0);
       } else if (e.key === "ArrowLeft") {
         updateWorldState({ activePrayerScrollModal: "left" });
       } else if (e.key === "ArrowRight") {
@@ -49,25 +45,8 @@ export function Chapter05PrayerHall() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activePrayerScrollModal]);
 
-  const handleUnroll = () => {
-    const cur = getWorldState().scrollsManualReveal;
-    updateWorldState({ scrollsManualReveal: Math.min(1, cur + 0.5) });
-  };
-
-  const openModal = (side: "left" | "right", triggerEl?: HTMLElement | null) => {
-    if (triggerEl) {
-      lastTriggerRef.current = triggerEl;
-    }
-    updateWorldState({
-      scrollsManualReveal: 1,
-      activePrayerScrollModal: side,
-    });
-    ambientAudio.playQuietChime(side === "left" ? 0.96 : 1.04);
-  };
-
   const closeModal = () => {
     updateWorldState({ activePrayerScrollModal: null });
-    setTimeout(() => lastTriggerRef.current?.focus(), 0);
   };
 
   const activeCard = activePrayerScrollModal
@@ -87,10 +66,10 @@ export function Chapter05PrayerHall() {
         </p>
       </div>
 
-      {/* Complete family names & scroll controls */}
+      {/* Complete family names & 3D scroll modal */}
       <div
         data-ui-interactive="true"
-        className="pointer-events-auto mx-auto w-full max-w-3xl space-y-4"
+        className="pointer-events-auto mx-auto w-full max-w-3xl"
       >
         <div className="grid gap-4 md:grid-cols-2">
           <article className="rounded-2xl border border-[#8D8F7E]/65 bg-[#DDD8D3]/95 p-5 text-[#23251E] shadow-2xl">
@@ -111,50 +90,9 @@ export function Chapter05PrayerHall() {
             </p>
           </article>
         </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={(e) => openModal("left", e.currentTarget)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#8D8F7E] bg-[#252720] px-4 py-2 text-xs font-semibold text-[#DDD8D3] shadow-lg backdrop-blur-md transition hover:bg-[#35382F] focus-visible:outline-2 focus-visible:outline-[#DDD8D3]"
-          >
-            <Eye className="h-4 w-4 text-[#8D8F7E]" />
-            <span>
-              {locale === "ml"
-                ? "ഇടത് ചുരുൾ · ക്ലിക്ക് ചെയ്യുക"
-                : "View Left Scroll Card · Click here"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleUnroll}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#5D5F50] bg-[#8D8F7E] px-5 py-2 text-xs font-semibold text-[#191B15] shadow-lg backdrop-blur-md transition hover:bg-[#9B9D8C] focus-visible:outline-2 focus-visible:outline-[#252720]"
-          >
-            <ScrollText className="h-4 w-4 text-[#191B15]" />
-            <span>
-              {scrollsManualReveal >= 1
-                ? t.ch5.fullyUnrolled
-                : `${t.ch5.unrollButton} · Click here`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => openModal("right", e.currentTarget)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#8D8F7E] bg-[#252720] px-4 py-2 text-xs font-semibold text-[#DDD8D3] shadow-lg backdrop-blur-md transition hover:bg-[#35382F] focus-visible:outline-2 focus-visible:outline-[#DDD8D3]"
-          >
-            <Eye className="h-4 w-4 text-[#8D8F7E]" />
-            <span>
-              {locale === "ml"
-                ? "വലത് ചുരുൾ · ക്ലിക്ക് ചെയ്യുക"
-                : "View Right Scroll Card · Click here"}
-            </span>
-          </button>
-        </div>
       </div>
 
-      {/* Lightbox Modal when tapping Left or Right Scroll in 3D or via buttons */}
+      {/* Lightbox Modal opened directly by tapping Left or Right 3D Scroll */}
       {activePrayerScrollModal && activeCard && (
         <div
           role="dialog"

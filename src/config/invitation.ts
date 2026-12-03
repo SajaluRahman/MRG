@@ -73,7 +73,7 @@ export const INVITATION_CONFIG = {
       "Jasalu Rahman, son of Jamal (son of the late Baji Haji) and Zaifunnisa",
     brideName: "Rinsa Illiyas",
     brideFullLine:
-      "Rinsa Illiyas, daughter of Illiyas (son of the late Abooty Haji and Sabira)",
+      "Rinsa Illiyas, daughter of Illiyas (son of the late Abooty Haji) and Sabira",
   },
   welcomeLine: "We joyfully invite you to celebrate the wedding of our beloved",
   openingLocationLine: "Sulthan Bathery, Wayanad",
